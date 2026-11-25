@@ -74,16 +74,18 @@ The generated data is **synthetic joint signals**, not a physics-based pick-and-
 - [Shared data contract](docs/data-contract.md)
 - [Natural-language task output contract](docs/task-interface-contract.md)
 - [LeRobot recording, video, and label handoff](docs/lerobot-interface-contract.md)
+- [First public dataset: SO-101 real manual](docs/dataset-profile.md)
 - [Team repositories and ReBot integration](docs/repository-integration.md)
 - [Team scope and handoffs](docs/team-handoffs.md)
 - [Execution plan and progress](docs/planning/progress.md)
 - [Spring 2027 roadmap](docs/planning/roadmap.md)
 - [Demo, evidence, and presentation checklist](docs/planning/demo-and-evidence.md)
+- [Open design decisions](docs/planning/design-decisions.md)
 
 ## Team boundaries and attribution
 
 Achyut's background study supports the collection-method decision. Jack's proposed contribution is the review/annotation tooling, validation experiments, and reproducible handoff. The existing checker is a teammate-recommended starting point; its exact author and reuse permission still need confirmation.
 
-The arm repository owns robot control/calibration; the team's `data-collect` repository is the intended recording handoff, pending inspection. This project should consume their exports rather than replace their control stacks. See [integration notes](docs/repository-integration.md) for verified versus supplied information.
+The arm repository owns robot control/calibration. The locally inspected `data-collect` source provides a CSV recording handoff; camera export, action mapping, and runtime validation remain integration questions. This project should consume those exports rather than replace the control stacks. See [integration notes](docs/repository-integration.md) for verified versus supplied information.
 
 Do not publish private team code, calibration captures, or third-party media without permission. No hardware commands are needed for the first demo. The supplied arm snapshot includes hazardous operations; do not treat a reviewer, model-output check, or mock harness as a hardware safety system.
