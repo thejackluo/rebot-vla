@@ -1,0 +1,22 @@
+# Reference copy of the original reBot project (not our code)
+reBot-main/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Generated reports and scratch output (fake_dataset/ is committed on purpose)
+data_checker/qc_report/
+qc_report/
+local_data/
+local_results/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
