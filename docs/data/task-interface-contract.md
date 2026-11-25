@@ -4,7 +4,7 @@ Status: proposed `rebot.task-plan/0.1`; normative design language below describe
 
 ## Boundary and ownership
 
-The language component outputs **task intent and structured steps**, not authoritative robot positions. A grounding/planning adapter resolves scene references and a control adapter computes/validates executable targets. The [VLA harness](components/vla-harness.md) owns the interface experiments; coordinate implementation with Nishant's planning and Janhavi's policy work.
+The language component outputs **task intent and structured steps**, not authoritative robot positions. A grounding/planning adapter resolves scene references and a control adapter computes/validates executable targets. The [VLA harness](../components/vla-harness.md) owns the interface experiments; coordinate implementation with Nishant's planning and Janhavi's policy work.
 
 Pipeline: prompt → TaskPlan → GroundedPlan → validated controller action → ExecutionEvent. Any stage may block; no earlier-stage output authorizes hardware motion.
 

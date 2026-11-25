@@ -122,11 +122,11 @@ An error record contains:
 - Review state: `proposed`, `confirmed`, `rejected`, or `inconclusive`, with reviewer and revision.
 - Optional recovery linkage and disposition: review, re-record, fix interface, targeted pilot, or keep for failure analysis.
 
-Review state describes confirmation of an event, not confidence in its cause. Keep the raw finding and original episode outcome even if a reviewer rejects a proposed interpretation. An unobserved phase must not be given a precise timestamp. See [error analysis](components/error-analysis.md).
+Review state describes confirmation of an event, not confidence in its cause. Keep the raw finding and original episode outcome even if a reviewer rejects a proposed interpretation. An unobserved phase must not be given a precise timestamp. See [error analysis](../components/error-analysis.md).
 
 ## Future task plan and execution trace
 
-Belongs to the [VLA harness](components/vla-harness.md), not annotation approval. Store:
+Belongs to the [VLA harness](../components/vla-harness.md), not annotation approval. Store:
 
 - Plan ID/revision, original prompt, parser/planner version, and clarification status.
 - Ordered or dependency-linked subgoals with skill intent, object/target references, preconditions, and completion conditions.
@@ -148,6 +148,6 @@ An evidence packet should include a manifest plus episode references, structured
 
 Each export declares purpose: `annotation_only`, `robot_action_candidate`, or `failure_analysis`; approved/rejected membership and exclusion reasons; exact annotation/review revisions; a grouping/split manifest; label-source mapping; source permissions; and model-adapter requirements if specified. No selected target model means no claim of model-ready compatibility.
 
-Robot-action candidates require actual compatible action targets and a verified observation/action alignment. A policy owner must choose whether whole-task instructions or segment labels condition training. Failed segments are not implicitly positive demonstrations. See [training handoff](components/training-export.md).
+Robot-action candidates require actual compatible action targets and a verified observation/action alignment. A policy owner must choose whether whole-task instructions or segment labels condition training. Failed segments are not implicitly positive demonstrations. See [training handoff](../components/training-export.md).
 
 Validate unique IDs, finite times, interval bounds, channel dimensions, and references on import/export. Reject incompatible major schema versions. Use temporary writes followed by replacement for sidecar updates; preserve prior revisions or an edit history.
