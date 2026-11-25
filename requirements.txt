@@ -1,0 +1,21 @@
+# Python dependencies for the scripts in data_checker/.
+#
+# Tested on Windows with Python 3.13.5 and the versions listed in the comments.
+# For a reproducible environment, prefer the conda file: environment.yml
+#
+#   python -m pip install -r requirements.txt
+#
+numpy>=2.0,<3            # tested: 2.2.6
+pandas>=2.2,<4           # tested: 3.1.2
+pyarrow>=17,<27          # tested: 26.0.1  (pandas' parquet engine)
+matplotlib>=3.8,<4       # tested: 3.11.2  (plots in check_episodes.py)
+PyYAML>=6,<7             # tested: 6.0.2   (optional --joint-limits yaml)
+
+# Optional: make_fake_dataset.py writes synthetic .mp4 fixtures if OpenCV is present.
+# Removing this line only skips video generation; the rest still works.
+opencv-python-headless>=4.10,<5   # tested: 4.13.0.92
+
+# Not a pip package: the video sync check needs ffprobe on PATH.
+#   Windows: winget install Gyan.FFmpeg
+#   macOS:   brew install ffmpeg
+#   Ubuntu:  sudo apt install ffmpeg
