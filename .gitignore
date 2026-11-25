@@ -1,6 +1,9 @@
 # Reference copy of the original reBot project (not our code)
 reBot-main/
 
+# Team leader-follower code and session calibration (ROS 2, robot computer only)
+data-collect/leader-follower/
+
 # Python
 __pycache__/
 *.py[cod]
