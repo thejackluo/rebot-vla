@@ -1,8 +1,12 @@
-# Conda environment for the data_checker/ scripts.
+# Conda environment for everything committed in this repository.
 #
-# Create:  conda env create -f environment.yml
-# Update:  conda env update -f environment.yml --prune
+# One-command setup (run from the repository root):
+#   conda env create -f environment.yml
 # Use:     conda activate rebot-vla
+# Update:  conda env update -f environment.yml --prune
+#
+# Not included: data-collect/leader-follower needs ROS 2 Jazzy, pyserial, and
+# Dynamixel hardware on the robot computer; that folder is git-ignored here.
 #
 # This mirrors requirements.txt, but lets conda resolve the compiled packages.
 # Tested with Python 3.13.5; the ranges match the versions the scripts were run with.
