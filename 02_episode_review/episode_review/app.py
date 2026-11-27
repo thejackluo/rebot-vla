@@ -16,6 +16,7 @@ from typing import Any, Awaitable, Callable
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, File, Request, UploadFile
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -67,7 +68,7 @@ def _error_body(code: str, message: str, details: Any = None) -> dict[str, Any]:
 
 def _json_response(code: str, message: str, details: Any = None, status_code: int | None = None) -> JSONResponse:
     status = status_code if status_code is not None else _ERROR_STATUS.get(code, 422)
-    return JSONResponse(_error_body(code, message, details), status_code=status)
+    return JSONResponse(jsonable_encoder(_error_body(code, message, details)), status_code=status)
 
 
 def _domain_error(exc: ValueError) -> ApiError | None:

@@ -169,6 +169,11 @@ class ApiTestCase(unittest.TestCase):
             422,
             "invalid_record",
         )
+        self.assert_error(
+            self.client.post(f"/api/episodes/{self.key}/audio"),
+            422,
+            "invalid_request",
+        )
         self.assert_error(self.client.get("/api/media/missing"), 404, "not_found")
         self.assert_error(self.client.get("/api/media/%2E%2E%5Csecret"), 403, "unsafe_path")
 
