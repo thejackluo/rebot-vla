@@ -12,12 +12,19 @@ This is a living implementation tracker, not a results report. No implementation
 - [x] Replace the root placeholder README with a status-aware overview.
 - [x] Create four component areas with local specifications and consolidated ownership.
 - [x] Record Jack's accepted manual-text/audio and simple review defaults.
-- [ ] Independently execute and validate the existing checker.
+- [x] Independently reproduce the existing synthetic CLI smoke run.
+- [ ] Validate checker correctness with committed regression tests and public-data integration.
 - [x] Select first public dataset and inspect card/schema metadata; decoding and row-level inspection remain pending.
 - [ ] Implement reviewer, validation harness, audio labels, and offline harness.
 - [ ] Produce runtime evidence and update the presentation.
 
 The supplied arm snapshot and local recorder checkout remain untouched. `theAutobot` still requires authenticated source access. The current task is documentation; no app or new tests have been implemented in this pass.
+
+## Where implementation starts
+
+Use the [story roadmap](roadmap.md) as the authoritative dependency/acceptance backlog. Begin R00 (automated characterization) → R01 (narrow shared records) → R02 (one real episode); then parallelize media/store/basic validation behind the frozen record boundary.
+
+The code-review pass reproduced the fixture CLI and exposed edge-case defects, but no implementation story is complete merely because an ad-hoc probe ran. Gates below remain high-level summaries; story acceptance tests govern completion.
 
 ## Build order and gates
 
@@ -155,5 +162,15 @@ Assign one owner to shared schema files and one owner to the reviewer shell. Use
 - Source code, supplied collectors, and arm snapshot were not changed in this pass. New folders contain specs, not working applications.
 - Documentation checks passed across 25 Markdown files: local relative links, trailing whitespace, and parsing of both JSON examples. No application/runtime tests performed.
 - Next action: one public episode bundle, saved manual annotation, and annotation-only export/reload before optional harness expansion.
+
+### Deep implementation/code-review pass
+
+- Source baseline reviewed: `8dc53ee6bdaa2e6b0270b46ce5725a35a55a3deb`; inspected checker/generator, team logger/mapper/mock follower, existing reports, specs, and contracts.
+- Reproduced existing synthetic CLI in `rebot-vla`: 12 episodes, 3 pass / 6 warn / 3 fail. This is a smoke observation, not validation of every check.
+- Environment evidence: default Python lacked numpy; named environment ran Python 3.13.18. `ffprobe` absent there, so decoded video/synchronization checks were not established.
+- In-memory probes: all-short input crashed; all-NaN actions, mismatched action shapes, and a NaN timestamp left control episode 0 passing; unknown outcome still yielded `keep_for_training=True`.
+- Updated roadmap with source-linked findings, R00–R17 stories, dependency gates, unit/integration/browser/manual test requirements, parallel ownership, and cut order.
+- Outputs were written only to the session-specific approved temporary report directory. No recording, checker logic, collector, UI, or model implementation changed.
+- Next action: commit isolated regression tests and minimum record validators before building the real-episode adapter/UI.
 
 For each subsequent session append: date/time, contributor, goal, changes, commands, input/config revisions, results including failures, evidence paths, blockers, and next action. Check a gate only after its acceptance evidence is saved. Do not overwrite earlier failed runs.
