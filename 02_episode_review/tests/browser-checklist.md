@@ -12,11 +12,15 @@ pipeline/checker/harness siblings. Record browser/OS versions and results in
       stale responses cannot replace the final selection and a failed load does
       not redirect edits to a different episode.
 - [ ] Play, pause, and seek at the start, middle, and final playable instant of
-      a camera segment. Playback must stop at the exclusive segment end.
+      a camera segment. Playback must stop at the exclusive segment end and at
+      the episode duration if that is earlier.
+- [ ] With missing/invalid segment bounds, verify playback is disabled; there
+      must be no native video controls that can bypass the segment bound.
 - [ ] Switch cameras with compatible mappings and confirm episode time is
       preserved. Switch when mapping is unknown and confirm time resets and the
       limitation is visible.
-- [ ] Try a missing/unreadable media item; annotations and traces remain usable.
+- [ ] Try a missing/unreadable media item and an episode with no cameras;
+      playback from the previous episode must stop while annotations/traces stay usable.
 - [ ] Inspect each named trace and unit. Confirm trace labels distinguish
       stream semantics and do not infer arm/joint meaning from channel names.
 

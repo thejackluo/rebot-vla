@@ -17,17 +17,19 @@ Production composition:
 C:\miniconda3\python.exe 02_episode_review/run.py --sources <sources.json> --workspace <dir> --port 8765
 ```
 
-The launcher keeps loopback binding, loads sibling pipeline/validator/harness implementations only in production composition, and reports unavailable sibling features instead of substituting test doubles.
+The launcher keeps loopback binding, loads sibling pipeline/validator/harness implementations only in production composition, and reports unavailable sibling features instead of substituting test doubles. It verifies each imported module resolves inside its assigned milestone root, so a stale module from another worktree cannot be composed silently.
 
 ## Implemented
 
 - FastAPI app factory and all frozen episode, record, media, validation, export, and harness routes.
-- Loopback Host/Origin protection for writes.
+- Loopback Host/Origin protection for writes; the Origin must match the request loopback host, scheme, and port.
 - Registered-media reads with Range support and traversal rejection.
 - Audio upload limits and MIME allowlist.
 - Revision-aware record saves and 409 conflict handling.
 - Immutable validation/harness record persistence through pipeline interfaces.
 - Vanilla HTML/CSS/JS workbench with episode/camera navigation, named trace canvas, labels, audio lifecycle, finding review, error events, export preview, and mock-harness panel.
+- Playback is bounded to valid declared segment/episode bounds, and native video controls are omitted so seeking cannot bypass the bound. Invalid/missing bounds disable playback.
+- Episode loads are generation-guarded so stale responses cannot replace a newer selection; capture sessions are invalidated on navigation/discard.
 - Browser startup exposes `window.createApp()` and starts once on DOM ready.
 - No sibling imports are needed for isolated API tests.
 
@@ -47,12 +49,14 @@ Component requirements: `02_episode_review/requirements.txt`.
 ## Test command
 
 ```powershell
-C:\miniconda3\python.exe 02_episode_review/run_tests.py
+python 02_episode_review/run_tests.py
+node --check 02_episode_review/episode_review/static/app.js
+python -m compileall -q 02_episode_review/episode_review 02_episode_review/run.py 02_episode_review/run_tests.py
 ```
 
-Actual result: **22 tests passed**, 0 failures, 0 errors, 0 skipped.
+Actual result: **24 tests passed**, 0 failures, 0 errors, 0 skipped; JavaScript syntax and Python compilation checks passed.
 
-Coverage includes route shapes, stale revisions, interval validation, audio upload limits, range/media reads, Host/Origin guards, traversal, immutable evidence, unavailable validator/harness, sanitized unexpected errors, composition root behavior, source wrappers, and static UI assets.
+Coverage includes route shapes, stale revisions, interval validation, audio upload limits, range/media reads, exact Host/Origin guards, traversal, immutable evidence, unavailable validator/harness, sanitized unexpected errors, composition root behavior, source wrappers, static UI assets, refusal to compose a module from the wrong worktree, and a composed launcher + app smoke request.
 
 ## Browser/device status
 
