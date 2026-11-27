@@ -4,6 +4,8 @@ Status: proposed project profile `rebot.lerobot-handoff/0.1`, targeting the nati
 
 ## Native format versus our contract
 
+Simulation-produced native LeRobot data uses the same reader with population `simulation`. Direct non-native simulator exports use the separate [simulation contract](simulation-interface-contract.md), then normalize into the same bundle; they are not falsely described as native LeRobot files.
+
 The native format organizes robot data. This project adds semantic agreements and external annotation/review/task bindings. Project fields below are **not claimed to be official LeRobot keys**.
 
 Official documentation consulted through Context7 and the upstream v3 guide:
