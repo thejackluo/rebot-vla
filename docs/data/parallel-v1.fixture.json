@@ -1,0 +1,121 @@
+{
+  "fixture_version": "rebot.parallel/1",
+  "description": "Synthetic protocol fixture only; not SO-101 data, measured robot actions, or playable footage.",
+  "episode_bundle": {
+    "schema_version": "rebot.parallel/1",
+    "episode_key": "ep-fixture-000",
+    "source": {
+      "source_id": "fixture-source",
+      "revision": "fixture-v1",
+      "kind": "fixture",
+      "population": "synthetic_fixture",
+      "permissions": "permitted",
+      "hashes": {}
+    },
+    "episode_index": 0,
+    "duration_s": 0.4,
+    "fps": 10,
+    "task": {
+      "task_id": "task-vial-to-rack",
+      "instruction_id": "instruction-vial-1",
+      "instruction_revision": 1,
+      "text": "Pick up the vial and place it in the rack.",
+      "native_task_index": 0,
+      "provenance": "manual_fixture"
+    },
+    "outcome": "unknown",
+    "streams": {
+      "state": {
+        "names": ["shoulder_pan.pos", "shoulder_lift.pos", "gripper.pos"],
+        "units": ["deg", "deg", "normalized_percent"],
+        "semantics": "measured_position",
+        "clock_id": "episode-fixture",
+        "population": "synthetic_fixture",
+        "samples": [
+          {"sample_id": "state-0", "frame_index": 0, "t_s": 0.0, "values": [0.0, 10.0, 80.0], "source_ref": {"file_id": "table-0", "row": 0}},
+          {"sample_id": "state-1", "frame_index": 1, "t_s": 0.1, "values": [1.0, 11.0, 70.0], "source_ref": {"file_id": "table-0", "row": 1}},
+          {"sample_id": "state-2", "frame_index": 2, "t_s": 0.2, "values": [2.0, 12.0, 60.0], "source_ref": {"file_id": "table-0", "row": 2}},
+          {"sample_id": "state-3", "frame_index": 3, "t_s": 0.3, "values": [3.0, 13.0, 50.0], "source_ref": {"file_id": "table-0", "row": 3}}
+        ]
+      },
+      "action": {
+        "names": ["shoulder_pan.pos", "shoulder_lift.pos", "gripper.pos"],
+        "units": ["deg", "deg", "normalized_percent"],
+        "semantics": "commanded_position",
+        "clock_id": "episode-fixture",
+        "population": "synthetic_fixture",
+        "samples": [
+          {"sample_id": "action-0", "frame_index": 0, "t_s": 0.0, "values": [1.0, 11.0, 70.0], "source_ref": {"file_id": "table-0", "row": 0}},
+          {"sample_id": "action-1", "frame_index": 1, "t_s": 0.1, "values": [2.0, 12.0, 60.0], "source_ref": {"file_id": "table-0", "row": 1}},
+          {"sample_id": "action-2", "frame_index": 2, "t_s": 0.2, "values": [3.0, 13.0, 50.0], "source_ref": {"file_id": "table-0", "row": 2}},
+          {"sample_id": "action-3", "frame_index": 3, "t_s": 0.3, "values": [4.0, 14.0, 40.0], "source_ref": {"file_id": "table-0", "row": 3}}
+        ]
+      }
+    },
+    "cameras": [
+      {"camera_id": "wrist", "media_id": "fixture-wrist", "segment_start_s": 10.0, "segment_end_s": 10.4, "availability": "unknown", "mapping": "metadata_only", "width": 64, "height": 48, "fps": 10, "has_audio": false},
+      {"camera_id": "external", "media_id": "fixture-external", "segment_start_s": 20.0, "segment_end_s": 20.4, "availability": "unknown", "mapping": "metadata_only", "width": 64, "height": 48, "fps": 10, "has_audio": false}
+    ],
+    "capabilities": {"video": "unknown", "state": "available", "action": "available", "tracking": "unknown", "calibration": "unknown"},
+    "quality_events": []
+  },
+  "approved_annotation": {
+    "schema_version": "rebot.parallel/1",
+    "kind": "annotation",
+    "record_id": "ann-instruction-1",
+    "revision": 2,
+    "episode_key": "ep-fixture-000",
+    "payload": {
+      "annotation_kind": "instruction",
+      "interval": null,
+      "text": "Pick up the vial and place it in the rack.",
+      "phase": null,
+      "meaning": "intended",
+      "outcome": "unknown",
+      "task_id": "task-vial-to-rack",
+      "instruction_id": "instruction-vial-1",
+      "instruction_revision": 1,
+      "audio_ref": null,
+      "capture_context": "post_hoc",
+      "review_state": "approved",
+      "author": "fixture-author",
+      "reviewer": "fixture-reviewer",
+      "plan_step_ref": null
+    }
+  },
+  "phase_draft_payload": {
+    "annotation_kind": "action_segment",
+    "interval": {"start_s": 0.1, "end_s": 0.3},
+    "text": "Approaching the vial.",
+    "phase": "approach",
+    "meaning": "observed",
+    "outcome": "unknown",
+    "task_id": "task-vial-to-rack",
+    "instruction_id": "instruction-vial-1",
+    "instruction_revision": 1,
+    "audio_ref": null,
+    "capture_context": "post_hoc",
+    "review_state": "unreviewed",
+    "author": "fixture-author",
+    "reviewer": null,
+    "plan_step_ref": null
+  },
+  "validation_config": {"run_id": "validation-fixture-1", "required_checks": ["schema", "finite", "timing"], "gap_factor": 1.5},
+  "harness_request": {
+    "schema_version": "rebot.parallel/1",
+    "run_id": "harness-fixture-1",
+    "mode": "mock",
+    "prompt": "Pick up the vial and place it in the rack.",
+    "task_id": "task-vial-to-rack",
+    "instruction_ref": {"record_id": "ann-instruction-1", "revision": 2, "instruction_id": "instruction-vial-1", "instruction_revision": 1}
+  },
+  "expected": {
+    "base_integrity_status": "pass",
+    "base_outcome": "unknown",
+    "training_eligibility": "undecided",
+    "physical_checks": "skipped",
+    "plan_status": "needs_grounding",
+    "execution_allowed": false,
+    "mock_action": null
+  }
+}
