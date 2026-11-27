@@ -21,6 +21,10 @@ The first input is public data, not a presumed ReBot recording. The eventual res
 
 The viewer and checker share records rather than parsing each other's prose. Audio labels reference episode IDs and video time, not joint-array offsets. A policy adapter must explicitly declare its action semantics; matching vector lengths is insufficient.
 
+The first selected source is [SO-101 real manual](data/dataset-profile.md), pinned by revision. Its metadata declares two video cameras, mixed arm/gripper units, and no audio; labeling is explicitly post-hoc.
+
+The future team source is the existing collector, including Janhavi's producer per Jack's update and the locally inspected `data-collect` CSV interface. Confirm whether they are the same implementation before fixing its adapter. Collection stays upstream; this project consumes exports rather than duplicates the recorder.
+
 ## Natural language to joint targets: future harness stage
 
 Jack's language-to-motion goal belongs inside the [VLA harness](components/vla-harness.md), not in the audio recorder. The proposed hierarchical path is:
@@ -29,7 +33,7 @@ Prompt → structured task/subgoals → scene-grounded object/target references 
 
 Grounding requires scene observations, calibration, frames, and robot/controller conventions. Text does not uniquely specify joint positions. Missing/ambiguous targets block planning; a language model's suggested coordinates are not measurements. Some future policies may predict low-level actions directly instead of using this hierarchy; record which execution path is under test.
 
-The first delivery may define/test a task-plan record with fixtures but does not command a robot. Coordinate decomposition and execution interfaces with Nishant and policy inputs with Janhavi. See [team handoffs](team-handoffs.md).
+The first delivery may define/test a task-plan record with fixtures but does not command a robot. Coordinate decomposition and execution interfaces with Nishant and policy inputs with Janhavi. See [team handoffs](planning/team-handoffs.md).
 
 ## First delivery
 
@@ -60,9 +64,20 @@ The first delivery may define/test a task-plan record with fixtures but does not
 
 ## Proposed implementation boundaries
 
-Keep `data_checker/` initially. Add a dataset-adapter layer, reviewer, annotation storage, tests, and offline harness only as they become runnable. Do not reorganize the arm snapshot or create empty feature directories to imply progress.
+Four component folders now carry local specifications:
 
-The stack is not selected in this documentation pass. Choose the lightest local implementation that supports video playback and microphone capture, then check current dependency documentation and pin a tested environment. Do not require the robot's software stack to open a recorded episode.
+- [`data_pipeline/`](../data_pipeline/SPEC.md): source adapters, shared record/workspace storage, and export.
+- [`episode_review/`](../episode_review/SPEC.md): one workbench for video/traces, manual text/audio labels, and task-error review.
+- [`data_checker/`](../data_checker/SPEC.md): existing prototype plus proposed isolated validation harness.
+- [`vla_harness/`](../vla_harness/SPEC.md): offline/mock interfaces and future grounded task decomposition.
+
+Audio/error review are consolidated into the workbench; export is consolidated into the pipeline. No separate recorder, audio app, error-review app, or training stack is needed. The new folders contain specs, not executable modules; keep the supplied arm/collector code unchanged.
+
+Proposed deployment: a local browser interface for review/recording and a small local service for source indexing, validation jobs, and sidecar persistence. This is a design recommendation, not an installed stack or selected framework.
+
+Keep dataset adapters, validation, annotation storage, and exports usable independently of UI state. The browser renders records and captures user actions; it must not modify raw files or directly control the robot. A single shared record layer prevents separate components from inventing incompatible IDs/time conventions.
+
+Choose and document the implementation framework with Jack, check current dependency documentation, and pin a tested environment before building. Do not require the robot's software stack to open a recorded episode. See [open design decisions](planning/design-decisions.md).
 
 ## Shared invariants
 

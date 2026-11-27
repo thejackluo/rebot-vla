@@ -6,7 +6,7 @@ These documents define the implementation and handoff; they do not claim the pro
 
 1. [Architecture](architecture.md): scope, four components, and team boundaries.
 2. [Progress](planning/progress.md): immediate build order, acceptance gates, blockers, and run log.
-3. [Data contract](data-contract.md): common episode, finding, annotation, and run records.
+3. [Data contract](data/data-contract.md): common episode, finding, annotation, and run records.
 
 ## Layout
 
@@ -14,12 +14,14 @@ These documents define the implementation and handoff; they do not claim the pro
 docs/
   README.md
   architecture.md
-  data-contract.md
-  task-interface-contract.md
-  lerobot-interface-contract.md
-  repository-integration.md
-  team-handoffs.md
+  data/
+    data-contract.md
+    task-interface-contract.md
+    lerobot-interface-contract.md
+    dataset-profile.md
+    repository-integration.md
   components/
+    README.md
     episode-reviewer.md
     validation-harness.md
     audio-labeling.md
@@ -30,18 +32,29 @@ docs/
     progress.md
     roadmap.md
     demo-and-evidence.md
+    design-decisions.md
+    team-handoffs.md
 ```
 
-## Shared contracts and context (docs root)
+## Shared contracts and source context
 
-- [Data contract](data-contract.md)
-- [Natural-language task output contract](task-interface-contract.md)
-- [LeRobot recording, video, and annotation contract](lerobot-interface-contract.md)
+- [Data contract](data/data-contract.md)
+- [Natural-language task output contract](data/task-interface-contract.md)
+- [LeRobot recording, video, and annotation contract](data/lerobot-interface-contract.md)
 - [Architecture and scope](architecture.md)
-- [Repository inspection and ReBot integration](repository-integration.md)
-- [Team scope and handoffs](team-handoffs.md)
+- [Repository inspection and ReBot integration](data/repository-integration.md)
+- [Selected public dataset and verified metadata](data/dataset-profile.md)
 
 ## Components
+
+Implementation areas, each with a local specification:
+
+- [Data pipeline](../data_pipeline/SPEC.md): adapters, record storage, and export; upstream collector handoff.
+- [Episode review workbench](../episode_review/SPEC.md): video/traces, manual text/audio labels, and task-error review together.
+- [Recording validation](../data_checker/SPEC.md): preserve existing checker and extend its validation harness.
+- [VLA/language harness](../vla_harness/SPEC.md): offline/mock testing and future task decomposition.
+
+The following are detailed feature designs, not additional standalone applications:
 
 - [Episode reviewer](components/episode-reviewer.md)
 - [Recording validation harness](components/validation-harness.md)
@@ -50,13 +63,15 @@ docs/
 - [Training export and policy-team handoff](components/training-export.md)
 - [VLA harness and future language-to-motion stages](components/vla-harness.md)
 
-Error analysis and training export are shared capabilities of the four core tools, not two extra standalone applications.
+See the [ownership index](components/README.md). Local specs define implementation scope and acceptance; shared field semantics live only in the contracts. Framework-specific implementation is not claimed.
 
 ## Planning
 
 - [Execution gates, blockers, and progress log](planning/progress.md)
 - [Spring 2027 roadmap](planning/roadmap.md)
 - [Demo and presentation evidence](planning/demo-and-evidence.md)
+- [Design choices to review with Jack](planning/design-decisions.md)
+- [Team scope and handoffs](planning/team-handoffs.md)
 
 ## Status vocabulary
 

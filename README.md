@@ -12,19 +12,19 @@ This repository is **not a working ReBot VLA policy**. No tested checkpoint or m
 
 - **Existing, unvalidated starting point:** [`data_checker/`](data_checker/) contains a teammate-recommended checker and synthetic fixture generator. Their behavior has not been independently verified in this documentation pass.
 - **Reference material, not our new implementation:** [`reBot-main/`](reBot-main/) is a user-supplied snapshot of the team's arm/control/calibration repository. Its code was inspected, not executed. It is currently untracked in this checkout; its availability in a remote clone must not be assumed.
-- **Specified, not implemented:** episode reviewer, validation harness, audio-labeling workflow, and offline VLA harness.
+- **Scaffolded/specification only:** data pipeline, episode review workbench (including manual text/audio/error review), validation harness, and offline VLA harness.
 - **Existing team research:** [`data-collection-background.md`](data-collection-background.md), authored by Achyut Venkatesh.
 
 Use the [progress tracker](docs/planning/progress.md) for implementation and evidence status. A checked-off plan item is not a substitute for a saved test result.
 
 ## Four connected components
 
-1. **[Episode reviewer](docs/components/episode-reviewer.md):** video, state/action traces, findings, and human review decisions.
-2. **[Validation harness](docs/components/validation-harness.md):** isolated recording defects, expected findings, controls, and regression tests.
-3. **[Audio and action labeling](docs/components/audio-labeling.md):** record short spoken labels, define action segments, and review text/outcomes. Manual text is the minimum path; transcription is optional.
-4. **[VLA harness foundation](docs/components/vla-harness.md):** explicit observation/action interfaces, mock-tested output validation, and reproducible logs. A future prompt-to-task-to-controller stage connects language to grounded motion targets; no autonomous rollout or hardware execution exists in the first version.
+1. **[`data_pipeline/`](data_pipeline/SPEC.md):** public-data adapters, future collector integration, shared records, persistence, and exports.
+2. **[`episode_review/`](episode_review/SPEC.md):** one workbench combining video/traces, manual text labels, audio recording, and human error review.
+3. **[`data_checker/`](data_checker/SPEC.md):** existing checks plus the proposed isolated-defect validation harness and reports.
+4. **[`vla_harness/`](vla_harness/SPEC.md):** mock/offline policy interfaces and future prompt-to-task-to-controller mapping. No autonomous rollout or hardware execution in the first version.
 
-Proposed flow: public episode → inspect → validate → record/review action labels and errors → export evidence. [Error analysis](docs/components/error-analysis.md) and [training handoff](docs/components/training-export.md) connect these components to future data collection and learning. Video-only labels do not supply missing robot actions; fine-tuning remains conditional on data/model compatibility.
+Proposed flow: public data now, Janhavi's collector/team `data-collect` exports when available → pipeline → validation → episode/text/audio/error review → approved export → future policy experiments. Exact identity/interface of Janhavi's collector still needs confirmation against the locally inspected source; do not build a duplicate collector. Video-only labels do not supply missing robot actions, and fine-tuning remains conditional on compatibility.
 
 ## Setup (one command)
 
@@ -71,12 +71,12 @@ The generated data is **synthetic joint signals**, not a physics-based pick-and-
 
 - [Documentation index](docs/README.md)
 - [Architecture and scope](docs/architecture.md)
-- [Shared data contract](docs/data-contract.md)
-- [Natural-language task output contract](docs/task-interface-contract.md)
-- [LeRobot recording, video, and label handoff](docs/lerobot-interface-contract.md)
-- [First public dataset: SO-101 real manual](docs/dataset-profile.md)
-- [Team repositories and ReBot integration](docs/repository-integration.md)
-- [Team scope and handoffs](docs/team-handoffs.md)
+- [Shared data contract](docs/data/data-contract.md)
+- [Natural-language task output contract](docs/data/task-interface-contract.md)
+- [LeRobot recording, video, and label handoff](docs/data/lerobot-interface-contract.md)
+- [First public dataset: SO-101 real manual](docs/data/dataset-profile.md)
+- [Team repositories and ReBot integration](docs/data/repository-integration.md)
+- [Team scope and handoffs](docs/planning/team-handoffs.md)
 - [Execution plan and progress](docs/planning/progress.md)
 - [Spring 2027 roadmap](docs/planning/roadmap.md)
 - [Demo, evidence, and presentation checklist](docs/planning/demo-and-evidence.md)
@@ -86,6 +86,6 @@ The generated data is **synthetic joint signals**, not a physics-based pick-and-
 
 Achyut's background study supports the collection-method decision. Jack's proposed contribution is the review/annotation tooling, validation experiments, and reproducible handoff. The existing checker is a teammate-recommended starting point; its exact author and reuse permission still need confirmation.
 
-The arm repository owns robot control/calibration. The locally inspected `data-collect` source provides a CSV recording handoff; camera export, action mapping, and runtime validation remain integration questions. This project should consume those exports rather than replace the control stacks. See [integration notes](docs/repository-integration.md) for verified versus supplied information.
+The arm repository owns robot control/calibration. Jack also identifies Janhavi's collector as an existing upstream producer. The locally inspected `data-collect` source provides a CSV recording handoff; whether it is that same collector, and its camera/mapping/runtime readiness, need confirmation. Consume existing exports rather than replace recording/control stacks. See [integration notes](docs/data/repository-integration.md).
 
 Do not publish private team code, calibration captures, or third-party media without permission. No hardware commands are needed for the first demo. The supplied arm snapshot includes hazardous operations; do not treat a reviewer, model-output check, or mock harness as a hardware safety system.
