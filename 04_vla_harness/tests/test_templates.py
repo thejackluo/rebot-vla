@@ -342,6 +342,21 @@ class InstructionBindingRejectionTests(unittest.TestCase):
         annotations[0]["schema_version"] = "rebot.parallel/2"
         self.assert_rejected("unsupported_record_version", annotations=annotations)
 
+    def test_missing_record_schema_is_rejected(self) -> None:
+        annotations = approved_annotations()
+        annotations[0].pop("schema_version")
+        self.assert_rejected("unsupported_record_version", annotations=annotations)
+
+    def test_boolean_record_revision_is_rejected(self) -> None:
+        annotations = approved_annotations()
+        annotations[0]["revision"] = True
+        self.assert_rejected("invalid_instruction_record", annotations=annotations)
+
+    def test_missing_bundle_task_context_is_rejected(self) -> None:
+        bundle = fixture_bundle()
+        bundle.pop("task")
+        self.assert_rejected("episode_context_missing", bundle=bundle)
+
     def test_rejected_binding_keeps_template_steps_but_no_execution(self) -> None:
         annotations = approved_annotations()
         annotations[0]["payload"]["review_state"] = "unreviewed"

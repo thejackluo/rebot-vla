@@ -204,17 +204,18 @@ C:\miniconda3\python.exe 04_vla_harness\run_tests.py
 Actual result on Python 3.13.5:
 
 ```text
-Ran 96 tests in 1.759s
+Ran 99 tests in 1.539s
 OK
-summary: run=96 failures=0 errors=0 skipped=0
+summary: run=99 failures=0 errors=0 skipped=0
 ```
 
 Tests cover approved/stale/unreviewed/rejected/narration/wrong-task/mismatched
-bindings, standalone planning, both templates, ambiguity, unsupported prompts,
-plan graph defects, all fixture action rejection classes, determinism, input
-immutability, strict-JSON-finite output, CLI provenance, context requirements,
-domain error preservation, and overwrite refusal. No test imports a sibling
-milestone, model package, simulator, or robot control.
+bindings, malformed/missing annotation envelope fields and episode task context,
+standalone planning, both templates, ambiguity, unsupported prompts, plan graph
+defects, all fixture action rejection classes, determinism, input immutability,
+strict-JSON-finite output, CLI provenance, context requirements, domain error
+preservation, and overwrite refusal. No test imports a sibling milestone,
+model package, simulator, or robot control.
 
 ## Not tested / not implemented
 

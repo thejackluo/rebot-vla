@@ -103,6 +103,11 @@ def _resolve_instruction_binding(
             "instruction_not_found",
             "No annotation record matches instruction_ref.record_id.",
         )
+    if any(not _is_int(record.get("revision")) or record["revision"] < 1 for record in matching):
+        return _blocker(
+            "invalid_instruction_record",
+            "Matching annotation records must have positive integer revisions.",
+        )
 
     later_revisions = [
         record.get("revision")
@@ -135,10 +140,10 @@ def _resolve_instruction_binding(
 
     record = exact[0]
     record_schema = record.get("schema_version")
-    if record_schema is not None and record_schema != PARALLEL_SCHEMA_VERSION:
+    if record_schema != PARALLEL_SCHEMA_VERSION:
         return _blocker(
             "unsupported_record_version",
-            "The referenced annotation record uses an unsupported schema_version.",
+            "The referenced annotation record must use schema_version 'rebot.parallel/1'.",
         )
     if record.get("kind") != "annotation":
         return _blocker(
@@ -205,11 +210,12 @@ def _resolve_instruction_binding(
         )
 
     bundle_task = bundle.get("task")
-    if (
-        isinstance(bundle_task, dict)
-        and bundle_task.get("task_id") is not None
-        and bundle_task.get("task_id") != request["task_id"]
-    ):
+    if not isinstance(bundle_task, dict) or not _is_nonempty_string(bundle_task.get("task_id")):
+        return _blocker(
+            "episode_context_missing",
+            "The supplied bundle must declare a task_id to verify instruction context.",
+        )
+    if bundle_task.get("task_id") != request["task_id"]:
         return _blocker(
             "episode_task_mismatch",
             "The supplied bundle task_id does not match the request task_id.",
