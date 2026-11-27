@@ -1,8 +1,8 @@
 # Reference copy of the original reBot project (not our code)
 reBot-main/
 
-# Team leader-follower code and session calibration (ROS 2, robot computer only)
-data-collect/leader-follower/
+# Reference clone of the team data-collect repo (separate authenticated origin)
+00_data-collect/
 
 # Python
 __pycache__/
@@ -13,7 +13,6 @@ venv/
 .ipynb_checkpoints/
 
 # Generated reports and scratch output (fake_dataset/ is committed on purpose)
-data_checker/qc_report/
 qc_report/
 local_data/
 local_results/
