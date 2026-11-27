@@ -34,6 +34,8 @@ The code-review pass reproduced the fixture CLI and exposed edge-case defects, b
 - [ ] Milestone 4: task templates/binding/mock actions independently tested.
 - [ ] Integrated release acceptance (not a fifth milestone).
 
+Milestone 2 owns final actual-service/public-data wiring and demo evidence after the four branches are available. It is component-ready after independent tests, but not complete until that integration/browser stage passes. Simulation is an input adapter contract inside Milestone 1, not a separate simulator-building milestone.
+
 Canonical assignments live under [`docs/milestones/`](../milestones/README.md), named milestone-N-component-name.md. Numbered folders own code; local SPEC.md files are pointers. No workers have been launched by this documentation pass.
 
 ## Build order and gates
@@ -109,18 +111,19 @@ Planning budget, not a promise: up to six focused hours if available before the 
 - Next 90 minutes: integration, tests, and blocker fixes.
 - Final 90 minutes: evidence, slides, backup, and rehearsal.
 
-Do not interpret this as permission to work through the night. If less time remains, cut second-dataset support, precise playback synchronization, optional transcription, and G4 implementation in that order. Preserve one working integrated path and honest evidence.
+Do not interpret this as permission to work through the night or a reliable estimate for the expanded four-milestone scope. If time runs out, report incomplete requirements explicitly rather than dropping mandatory demo checks and declaring completion. Real-model/simulator execution, transcription, and precision synchronization remain deferred.
 
 ## Parallel work, when implementation begins
 
 After the schema is frozen, separate file ownership:
 
-- Dataset/validation lane: adapter, findings, fixtures, tests.
-- Reviewer lane: video, traces, decisions, shared annotation UI.
-- Audio lane: recorder and annotation persistence behind the shared UI contract.
-- Integrator: smoke tests, provenance, docs, evidence, and optional mock harness.
+- Milestone 1: ingestion (public/collector/simulation), workspace, audio storage, exports.
+- Milestone 2: reviewer/audio UI, local API, final real-service integration and public demo.
+- Milestone 3: pure recording checker, regression/controlled-fault harness, legacy bridge.
+- Milestone 4: approved-instruction binding and template/mock task plan.
+- Integrator: shared/root files, review/merge, dependency reconciliation, acceptance verification.
 
-Assign one owner to shared schema files and one owner to the reviewer shell. Use worktrees or non-overlapping paths. Do not launch integration-dependent model work before the review pipeline runs.
+Use four isolated worktrees from one frozen baseline and the ownership in the milestone files. The integrator is a coordination responsibility, not a fifth milestone or required fifth agent. Do not launch real-model work as part of these assignments.
 
 ## Blockers and next actions
 
@@ -144,6 +147,15 @@ Assign one owner to shared schema files and one owner to the reviewer shell. Use
 - Documentation checks: links/whitespace across 32 Markdown files, exactly four milestone files, JSON parsing, and fixture channel/time/annotation/mock-profile consistency passed.
 - No application, model, media playback, or microphone implementation was tested in this pass.
 - Next action: review/freeze the common baseline, then give each isolated worker its milestone file and shared reading.
+
+### Public visual-demo and simulation-input completion contract
+
+- Made the actual public-data walkthrough a mandatory Milestone 2 completion stage, including real checker/fault-suite/mock-plan calls, label reload, export reopening, browser playback, and audio capability checks.
+- Added public preparation/verification handoff to Milestone 1; all ten episodes selectable, with one fully demonstrated. Synthetic-only success cannot satisfy this.
+- Extended shared boundaries with reopen_export, run_fault_suite/fault-tests, explicit integration-runner ownership, --demo readiness, and stream-specific nominal rates.
+- Added simulation input contract/native-simulation route and direct export adapter scope, preserving engine/model/seed/clocks/outcome evidence without claiming an actual simulator run.
+- No application/simulator/model implementation or agents were launched. Re-freeze this amended baseline before starting the four workers.
+- Documentation verification passed: relative links/whitespace across 33 Markdown files, exactly four milestone specs, shared-fixture JSON/channel/time/binding checks, simulation manifest example parsing, and git diff whitespace checks (only Windows line-ending warnings). Application, actual public playback, microphone, and simulator runs remain untested.
 
 ### Initial documentation pass
 

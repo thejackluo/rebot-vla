@@ -28,6 +28,8 @@ Implementation agents should start at [docs/milestones/README.md](docs/milestone
 
 Proposed flow: public data now, Janhavi's collector/team `data-collect` exports when available → pipeline → validation → episode/text/audio/error review → approved export → future policy experiments. Exact identity/interface of Janhavi's collector still needs confirmation against the locally inspected source; do not build a duplicate collector. Video-only labels do not supply missing robot actions, and fine-tuning remains conditional on compatibility.
 
+The four-milestone completion target is a **working local visual demo on the pinned public dataset**, not merely four isolated modules. Milestone 2 owns real-service wiring, controlled fault results, saved/reopened labels/exports, and a visibly mock task plan. The pipeline also accepts [simulation exports](docs/data/simulation-interface-contract.md); actual simulator execution and real VLA training remain separate future work.
+
 ## Setup (one command)
 
 Requires [Miniconda](https://docs.conda.io/projects/conda/en/latest/user-guide/install/index.html) (or Python 3.13 with pip). From the repository root, this one command creates the `rebot-vla` environment with every dependency for the committed tooling — Python 3.13, numpy, pandas, pyarrow (Parquet), matplotlib, PyYAML, and OpenCV:
@@ -79,6 +81,7 @@ The generated data is **synthetic joint signals**, not a physics-based pick-and-
 - [Shared data contract](docs/data/data-contract.md)
 - [Natural-language task output contract](docs/data/task-interface-contract.md)
 - [LeRobot recording, video, and label handoff](docs/data/lerobot-interface-contract.md)
+- [Simulation input contract](docs/data/simulation-interface-contract.md)
 - [First public dataset: SO-101 real manual](docs/data/dataset-profile.md)
 - [Team repositories and ReBot integration](docs/data/repository-integration.md)
 - [Team scope and handoffs](docs/planning/team-handoffs.md)
