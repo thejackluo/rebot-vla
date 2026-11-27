@@ -488,6 +488,7 @@ class ApiTestCase(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("javascript", response.headers["content-type"])
         self.assertIn("createApp", response.text)
+        self.assertIn("if (started) return;", response.text)
 
         response = self.client.get("/static/styles.css")
         self.assertEqual(response.status_code, 200)

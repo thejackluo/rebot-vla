@@ -2,7 +2,10 @@
   "use strict";
 
   // Named browser entry; also useful for automated/hosted UI smoke checks.
+  let started = false;
   window.createApp = function createApp() {
+    if (started) return;
+    started = true;
     bindEvents();
     updateAudioUi();
     loadEpisodes();
@@ -589,6 +592,7 @@
       summary.innerHTML = "";
       findingsBox.innerHTML = "";
       state.findings = [];
+      state.selectedFinding = null;
       $("finding-review-form").classList.add("hidden");
       return;
     }
@@ -653,10 +657,23 @@
         })
         .join("");
     }
+    if (
+      state.selectedFinding &&
+      !state.findings.some(
+        (ref) =>
+          ref.runId === state.selectedFinding.runId &&
+          ref.checkId === state.selectedFinding.checkId &&
+          ref.index === state.selectedFinding.index,
+      )
+    ) {
+      state.selectedFinding = null;
+    }
     if (state.selectedFinding) {
       const ref = state.selectedFinding;
       $("selected-finding").textContent = `${ref.checkId} / ${ref.finding.code}: ${ref.finding.message || ""}`;
       $("finding-review-form").classList.remove("hidden");
+    } else {
+      $("finding-review-form").classList.add("hidden");
     }
   }
 
@@ -977,8 +994,13 @@
     $("stop-audio").disabled = !recording;
     $("listen-audio").disabled = !audio.url;
     $("discard-audio").disabled = !audio.url && !audio.blob && !audio.mediaId && !recording;
-    $("audio-player").classList.toggle("hidden", !audio.url);
-    if (audio.url && $("audio-player").src !== audio.url) $("audio-player").src = audio.url;
+    const player = $("audio-player");
+    player.classList.toggle("hidden", !audio.url);
+    if (audio.url) {
+      if (player.getAttribute("src") !== audio.url) player.src = audio.url;
+    } else if (player.hasAttribute("src")) {
+      player.removeAttribute("src");
+    }
 
     const parts = [];
     if (recording) {
@@ -1128,7 +1150,9 @@
     if (state.audio.url) URL.revokeObjectURL(state.audio.url);
     state.audio.url = URL.createObjectURL(blob);
     const probe = new Audio(state.audio.url);
+    const probeGeneration = state.audioGeneration;
     probe.addEventListener("loadedmetadata", () => {
+      if (probeGeneration !== state.audioGeneration) return;
       if (Number.isFinite(probe.duration)) state.audio.duration = probe.duration;
       updateAudioUi();
     });
@@ -1202,6 +1226,20 @@
     $("audio-player").removeAttribute("src");
     $("audio-player").classList.add("hidden");
     updateAudioUi();
+  }
+
+  function stopCaptureForPageHide() {
+    state.audioGeneration += 1;
+    const recorder = state.audio.recorder;
+    if (recorder && recorder.state !== "inactive") {
+      state.audio.discardOnStop = true;
+      try {
+        recorder.stop();
+      } catch {
+        // Ignore recorder shutdown races during page hide.
+      }
+    }
+    releaseStream();
   }
 
   function stopCaptureOnLeave() {
@@ -1989,7 +2027,7 @@
         event.returnValue = "";
       }
     });
-    window.addEventListener("pagehide", stopCaptureOnLeave);
+    window.addEventListener("pagehide", stopCaptureForPageHide);
     window.addEventListener("resize", drawTraces);
   }
 
