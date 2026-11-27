@@ -27,6 +27,10 @@ Confirm current ownership before implementing training or task planning that may
 
 Provide a small raw export, ordered channels, units, actual command meanings, camera segments, clock metadata, and available outcomes. Preserve raw leader measurements separately from mapped commands and measured follower state.
 
+Jack confirms Janhavi already has a data collector. Treat it as an upstream module to integrate, not work to duplicate. Request its path/version and a minimal export; establish whether it is the locally inspected `data-collect` checkout or a separate producer before assigning its adapter.
+
+Intended handoff: Janhavi's collector/recording team → [`data_pipeline`](../../data_pipeline/SPEC.md) → [`data_checker`](../../data_checker/SPEC.md) → [`episode_review`](../../episode_review/SPEC.md) → approved export → policy owners. Source availability/capabilities remain explicit while public data supports the initial implementation.
+
 ### Achyut's research ↔ Jack's tools
 
 Collection-method research informs which signals and annotation fields matter. The tooling supplies measurable recording/labeling limitations, examples, and review evidence for the research discussion. Preserve Achyut's authorship of the existing study.
@@ -60,8 +64,8 @@ No answer is assumed by these documents. Keep these boundaries visible in the pr
 
 ## Contracts to review together
 
-- Recording/teleoperation → Jack → policy team: [LeRobot and annotation handoff](lerobot-interface-contract.md).
-- Language/policy → planning → arm/control: [task-output and execution handoff](task-interface-contract.md).
-- Shared IDs, findings, outcomes, and review decisions: [application data contract](data-contract.md).
+- Recording/teleoperation → Jack → policy team: [LeRobot and annotation handoff](../data/lerobot-interface-contract.md).
+- Language/policy → planning → arm/control: [task-output and execution handoff](../data/task-interface-contract.md).
+- Shared IDs, findings, outcomes, and review decisions: [application data contract](../data/data-contract.md).
 
-The locally inspected recorder now provides source evidence beyond the earlier notebook summaries; see [repository integration](repository-integration.md). That does not establish that its camera/mapping/training handoffs are complete.
+The locally inspected recorder now provides source evidence beyond the earlier notebook summaries; see [repository integration](../data/repository-integration.md). That does not establish that its camera/mapping/training handoffs are complete.

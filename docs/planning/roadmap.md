@@ -19,6 +19,7 @@ No new training, physical deployment, or autonomous rollout is required for this
 - Agree on a proposed team data contract with recording/arm owners.
 - Recover Andy's last runnable setup or record why it is unavailable.
 - Review task/action vocabulary, annotation approval rules, and recording-versus-task error categories with dataset and policy owners.
+- Test the structured task-plan contract on fixtures, including ambiguous prompts and missing-grounding rejection; coordinate planning ownership.
 
 Acceptance: a teammate can reproduce the offline demo from documented inputs and inspect its provenance; unsupported checks are explicit.
 
@@ -39,6 +40,7 @@ Acceptance: reviewer displays the pilot correctly and findings are reviewed with
 - Confirm a scripted controller and success predicate before adapting any policy to a fixed ReBot simulation task.
 - If justified, propose targeted data collection for categorized failures.
 - Connect observed trial errors to versioned inputs/instructions and a held-out evaluation protocol rather than train immediately on every flagged episode.
+- If supported, connect task subgoals to observed object/target poses and a verified simulation/controller mapping. Demonstrate prompt-to-joint targets only with explicit grounding, conventions, timing, and feedback.
 
 Acceptance: a supported baseline has saved evidence, or a precise reproducible blocker. Do not infer embodiment compatibility from a successful load or matching action size.
 

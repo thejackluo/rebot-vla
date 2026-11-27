@@ -10,19 +10,22 @@ This is a living implementation tracker, not a results report. No implementation
 - [x] Inspect supplied ReBot API/configuration, gripper, calibration guide, and demo source.
 - [x] Write component specifications, common contract, integration notes, and roadmap.
 - [x] Replace the root placeholder README with a status-aware overview.
+- [x] Create four component areas with local specifications and consolidated ownership.
+- [x] Record Jack's accepted manual-text/audio and simple review defaults.
 - [ ] Independently execute and validate the existing checker.
-- [ ] Select and inspect a public dataset.
+- [x] Select first public dataset and inspect card/schema metadata; decoding and row-level inspection remain pending.
 - [ ] Implement reviewer, validation harness, audio labels, and offline harness.
 - [ ] Produce runtime evidence and update the presentation.
 
-The supplied snapshot remains untouched. Other team repositories require authenticated access. The current task is documentation; no app or new tests have been implemented in this pass.
+The supplied arm snapshot and local recorder checkout remain untouched. `theAutobot` still requires authenticated source access. The current task is documentation; no app or new tests have been implemented in this pass.
 
 ## Build order and gates
 
 ### G0 — Freeze one public episode and shared interfaces
 
-- [ ] Select a small accessible dataset with permitted demo use.
-- [ ] Record exact revision, selected episodes/files, license, and source population.
+- [x] Select `sreetz-nv/so101_real_manual`; verify card and schema metadata at a pinned revision.
+- [ ] Confirm permitted demo use and redistribution conditions.
+- [ ] Select exact episodes/files and inspect row/video contents.
 - [ ] Inspect actual channels, units, action semantics, video segments, and clocks.
 - [ ] Freeze the first episode/finding/annotation schema from the proposed contract.
 - [ ] Establish a tested dependency setup and reproducible environment.
@@ -104,9 +107,10 @@ Assign one owner to shared schema files and one owner to the reviewer shell. Use
 
 ## Blockers and next actions
 
-- Public dataset unspecified → choose one, inspect a small sample.
+- Public source selected → inspect episode/task tables, selected rows, decoded cameras, and permission conditions.
 - Checker provenance unclear → confirm author and reuse permission.
-- Private team repos unavailable → request access or a permitted source/sample export.
+- `data-collect` source locally inspected; runtime sample/video integration still missing. `theAutobot` source remains unavailable through web access.
+- Janhavi has an existing collector per Jack → confirm its source path/version and sample export; reuse it rather than build another recorder.
 - Local arm snapshot revision unknown → request resolved upstream commit; do not publish it by default.
 - No model/checkpoint → implement only mock/offline contracts; request Andy's handoff later.
 - Speaking allocation unknown → confirm before editing the group deck.
@@ -130,5 +134,26 @@ Assign one owner to shared schema files and one owner to the reviewer shell. Use
 - Attribution: October assignment details remain user-supplied; current individual implementations and ownership still need team confirmation.
 - Runtime results: none in this pass. This update changes documentation, not the checker or application.
 - Next action: implement one episode review/record-label/export path against the shared contract.
+
+### Contract and dataset architecture pass
+
+- Added detailed task-plan/controller boundaries and native LeRobot/project-sidecar contracts.
+- Inspected local `data-collect` at clean commit `67f3c32550a7013e3f972ed47ae6d189218c9cfd`; logger/source presence is not runtime verification.
+- Selected source: `sreetz-nv/so101_real_manual`, revision `975f14991f6d944f8ae418512998a66a0151e40a`; fetched card and `meta/info.json` only.
+- Added component architectures, source-specific mixed-unit/no-audio requirements, and open design decisions for Jack.
+- Documentation checks passed: relative links and trailing whitespace in 20 Markdown files; both illustrative JSON contract examples parse. This is syntax/link checking, not schema or application validation.
+- Runtime results: no application, new validator, media-decoding, speech, or model run in this pass.
+- Next action: agree on UI/labeling priorities, inspect one episode, then implement the shared record boundary.
+
+### Component folders and approved defaults
+
+- Created local `SPEC.md` files in `data_pipeline/`, `episode_review/`, existing `data_checker/`, and `vla_harness/`.
+- Consolidated audio/action labels and human error review into the episode workbench; ingestion/storage/export into the pipeline; isolated validation into the existing checker.
+- Recorded Jack's approval of manual text plus optional audio, simple phase labels, camera switching, and manual task-error review.
+- Integrated Janhavi's collector as an existing upstream producer; exact identity relative to `data-collect` and its export sample are still unresolved.
+- Preserved the concurrently reorganized `docs/data/` contracts and `docs/planning/team-handoffs.md`; updated links rather than moving those files back.
+- Source code, supplied collectors, and arm snapshot were not changed in this pass. New folders contain specs, not working applications.
+- Documentation checks passed across 25 Markdown files: local relative links, trailing whitespace, and parsing of both JSON examples. No application/runtime tests performed.
+- Next action: one public episode bundle, saved manual annotation, and annotation-only export/reload before optional harness expansion.
 
 For each subsequent session append: date/time, contributor, goal, changes, commands, input/config revisions, results including failures, evidence paths, blockers, and next action. Check a gate only after its acceptance evidence is saved. Do not overwrite earlier failed runs.
