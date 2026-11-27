@@ -11,6 +11,7 @@ suite imports ``episode_review.create_app`` with local fakes instead.
 from __future__ import annotations
 
 import argparse
+import importlib
 import json
 import logging
 import sys
@@ -87,6 +88,26 @@ def _module_file(root: Path, module_name: str) -> Path:
     return root.joinpath(*module_name.split(".")).with_suffix(".py")
 
 
+def _import_from_root(root: Path, module_name: str, attribute: str) -> Any:
+    """Import an attribute and verify it came from the assigned milestone root.
+
+    ``sys.modules`` can retain a module from another worktree or a previous
+    composition test.  Verifying the resolved source path prevents silently
+    composing the wrong sibling.
+    """
+    module = importlib.import_module(module_name)
+    module_file = getattr(module, "__file__", None)
+    if module_file is None:
+        raise ImportError(f"{module_name} has no source file")
+    resolved = Path(module_file).resolve()
+    expected_root = root.resolve()
+    if not resolved.is_relative_to(expected_root):
+        raise ImportError(
+            f"{module_name} resolved to {resolved}, outside its assigned root {expected_root}"
+        )
+    return getattr(module, attribute)
+
+
 def _import_pipeline(root: Path) -> Any:
     expected = _module_file(root, "data_pipeline.service")
     if not expected.is_file():
@@ -96,14 +117,13 @@ def _import_pipeline(root: Path) -> Any:
             f"File not found: {expected}"
         )
     try:
-        from data_pipeline.service import PipelineService
+        return _import_from_root(root, "data_pipeline.service", "PipelineService")
     except Exception as exc:  # noqa: BLE001 - startup must explain composition failure
         raise StartupError(
             "Data pipeline is unavailable. Expected "
             "'01_data_pipeline/data_pipeline/service.py' with PipelineService. "
             f"Import error: {exc}"
         ) from exc
-    return PipelineService
 
 
 def _import_optional(root: Path, module_name: str, attribute: str, feature: str) -> Any:
@@ -116,8 +136,7 @@ def _import_optional(root: Path, module_name: str, attribute: str, feature: str)
         )
         return None
     try:
-        module = __import__(module_name, fromlist=[attribute])
-        return getattr(module, attribute)
+        return _import_from_root(root, module_name, attribute)
     except Exception as exc:  # noqa: BLE001 - optional sibling must degrade to 503
         LOGGER.warning(
             "%s is unavailable (%s: %s). The corresponding API feature will return 503.",

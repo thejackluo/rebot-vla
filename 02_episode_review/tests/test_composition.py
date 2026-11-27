@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import contextlib
+import importlib
 import io
 import json
 import sys
@@ -10,6 +11,9 @@ from pathlib import Path
 from unittest import mock
 
 import run
+from fastapi.testclient import TestClient
+
+from episode_review import create_app
 
 
 def _clean_sibling_modules() -> None:
@@ -113,6 +117,40 @@ class CompositionTestCase(unittest.TestCase):
         self.assertIsNone(validator)
         self.assertIsNone(harness)
 
+    def test_compose_refuses_module_from_wrong_root(self) -> None:
+        foreign = Path(tempfile.mkdtemp(prefix="episode-review-foreign-"))
+        try:
+            foreign_package = foreign / "data_pipeline"
+            foreign_package.mkdir(parents=True)
+            (foreign_package / "__init__.py").write_text("", encoding="utf-8")
+            (foreign_package / "service.py").write_text(
+                "class PipelineService:\n"
+                "    def __init__(self, workspace_root, sources):\n"
+                "        self.workspace_root = workspace_root\n",
+                encoding="utf-8",
+            )
+            sys.path.insert(0, str(foreign))
+            importlib.import_module("data_pipeline.service")
+
+            self._write("01_data_pipeline/data_pipeline/__init__.py", "")
+            self._write(
+                "01_data_pipeline/data_pipeline/service.py",
+                "class PipelineService:\n"
+                "    def __init__(self, workspace_root, sources):\n"
+                "        self.workspace_root = workspace_root\n",
+            )
+            with self.assertRaises(run.StartupError) as caught:
+                run.compose(
+                    [self._source_entry()],
+                    self.tempdir / "workspace",
+                    repo_root=self.tempdir,
+                )
+            self.assertIn("outside its assigned root", str(caught.exception))
+        finally:
+            if str(foreign) in sys.path:
+                sys.path.remove(str(foreign))
+            _clean_sibling_modules()
+
     def test_compose_loads_optional_validator_and_harness(self) -> None:
         self._write("01_data_pipeline/data_pipeline/__init__.py", "")
         self._write(
@@ -142,6 +180,93 @@ class CompositionTestCase(unittest.TestCase):
         self.assertTrue(callable(harness))
         self.assertEqual(validator({"episode_key": "e"}, {"run_id": "r"})["config"], {"run_id": "r"})
         self.assertEqual(harness({"run_id": "h"})["run_id"], "h")
+
+    def test_composed_launcher_and_app_serve_requests_together(self) -> None:
+        self._write("01_data_pipeline/data_pipeline/__init__.py", "")
+        self._write(
+            "01_data_pipeline/data_pipeline/service.py",
+            "class PipelineService:\n"
+            "    def __init__(self, workspace_root, sources):\n"
+            "        self.workspace_root = workspace_root\n"
+            "        self.sources = sources\n"
+            "        self.records = []\n"
+            "    def list_episodes(self):\n"
+            "        return [{'episode_key': 'ep-fixture', 'source_id': 'fixture-source',\n"
+            "                 'task_text': 'Pick up the vial and place it in the rack.',\n"
+            "                 'duration_s': 5.0, 'outcome': 'unknown'}]\n"
+            "    def get_episode(self, episode_key):\n"
+            "        if episode_key != 'ep-fixture':\n"
+            "            raise ValueError({'code': 'not_found', 'message': 'missing', 'details': {}})\n"
+            "        return {'schema_version': 'rebot.parallel/1', 'episode_key': 'ep-fixture',\n"
+            "                'source': {'source_id': 'fixture-source', 'revision': 'r1',\n"
+            "                           'kind': 'fixture', 'population': 'synthetic_fixture',\n"
+            "                           'permissions': 'permitted', 'hashes': {}},\n"
+            "                'episode_index': 0, 'duration_s': 5.0, 'fps': 30.0,\n"
+            "                'task': {'task_id': 'task-1', 'instruction_id': 'i1',\n"
+            "                         'instruction_revision': 1,\n"
+            "                         'text': 'Pick up the vial and place it in the rack.',\n"
+            "                         'native_task_index': None, 'provenance': 'fixture'},\n"
+            "                'outcome': 'unknown', 'streams': {}, 'cameras': [],\n"
+            "                'capabilities': {}, 'quality_events': []}\n"
+            "    def get_records(self, episode_key):\n"
+            "        return list(self.records)\n"
+            "    def save_record(self, kind, record_id, episode_key, payload, expected_revision):\n"
+            "        record = {'schema_version': 'rebot.parallel/1', 'kind': kind,\n"
+            "                  'record_id': record_id, 'revision': expected_revision + 1,\n"
+            "                  'episode_key': episode_key, 'payload': payload}\n"
+            "        self.records.append(record)\n"
+            "        return record\n",
+        )
+        self._write("03_validation_harness/data_checker/__init__.py", "")
+        self._write(
+            "03_validation_harness/data_checker/validation.py",
+            "def validate_episode(bundle, config=None):\n"
+            "    return {'run_id': 'v1', 'episode_key': bundle['episode_key'],\n"
+            "            'integrity_status': 'pass', 'outcome': 'unknown',\n"
+            "            'training_eligibility': 'undecided', 'checks': []}\n",
+        )
+        self._write("04_vla_harness/vla_harness/__init__.py", "")
+        self._write(
+            "04_vla_harness/vla_harness/service.py",
+            "def run_harness(request, bundle=None, annotations=None):\n"
+            "    return {'schema_version': 'rebot.parallel/1', 'run_id': request['run_id'],\n"
+            "            'episode_key': bundle['episode_key'], 'mode': 'mock',\n"
+            "            'instruction_ref': None,\n"
+            "            'plan': {'status': 'unsupported', 'blockers': []},\n"
+            "            'action_validation': {'state': 'skipped', 'reasons': []},\n"
+            "            'mock_action': None, 'execution_allowed': False, 'blockers': []}\n",
+        )
+
+        pipeline, validator, harness = run.compose(
+            [self._source_entry()], self.tempdir / "workspace", repo_root=self.tempdir
+        )
+        client = TestClient(
+            create_app(pipeline, validator=validator, harness=harness),
+            base_url="http://127.0.0.1:8765",
+        )
+
+        self.assertEqual(client.get("/").status_code, 200)
+        episodes = client.get("/api/episodes")
+        self.assertEqual(episodes.status_code, 200)
+        self.assertEqual(episodes.json()[0]["episode_key"], "ep-fixture")
+
+        validation = client.post("/api/episodes/ep-fixture/validate", json={"config": None})
+        self.assertEqual(validation.status_code, 200, validation.text)
+        self.assertEqual(validation.json()["run_id"], "v1")
+        self.assertEqual(pipeline.records[0]["kind"], "validation_report")
+
+        run_request = {
+            "schema_version": "rebot.parallel/1",
+            "run_id": "harness-composed-1",
+            "mode": "mock",
+            "prompt": "unsupported prompt",
+            "task_id": "task-1",
+            "instruction_ref": None,
+        }
+        harness_response = client.post("/api/episodes/ep-fixture/harness", json=run_request)
+        self.assertEqual(harness_response.status_code, 200, harness_response.text)
+        self.assertFalse(harness_response.json()["execution_allowed"])
+        self.assertEqual(pipeline.records[-1]["kind"], "harness_run")
 
     def test_parse_args_defaults_and_loopback_guard(self) -> None:
         args = run.parse_args(["--sources", "s.json", "--workspace", "w"])

@@ -481,6 +481,8 @@ class ApiTestCase(unittest.TestCase):
         self.assertIn("text/html", response.headers["content-type"])
         self.assertIn("episode-review", response.text)
         self.assertIn("/static/app.js", response.text)
+        self.assertNotIn('id="episode-video" controls', response.text)
+        self.assertIn('id="episode-video" playsinline', response.text)
 
         response = self.client.get("/static/app.js")
         self.assertEqual(response.status_code, 200)

@@ -194,6 +194,9 @@
   async function loadEpisode(key) {
     stopCaptureOnLeave();
     const generation = ++state.loadGeneration;
+    $("episode-video").pause();
+    state.playing = false;
+    updateTransport();
     setConnection("loading", "neutral");
     try {
       const [bundle, records] = await Promise.all([
@@ -343,12 +346,17 @@
     return state.cameras[state.cameraIndex] || null;
   }
 
-  function transportDuration() {
-    const camera = currentCamera();
+  function cameraSegment(camera) {
     const start = num(camera?.segment_start_s);
     const end = num(camera?.segment_end_s);
-    if (start === null || end === null || end <= start) return state.duration;
-    const segmentDuration = end - start;
+    if (start === null || end === null || start < 0 || end <= start) return null;
+    return { start, end };
+  }
+
+  function transportDuration() {
+    const segment = cameraSegment(currentCamera());
+    if (!segment) return state.duration;
+    const segmentDuration = segment.end - segment.start;
     return state.duration === null ? segmentDuration : Math.min(state.duration, segmentDuration);
   }
 
@@ -388,20 +396,22 @@
   }
 
   function mappingSupportsTime(camera) {
-    return Boolean(
-      camera &&
-        camera.mapping !== "unknown" &&
-        num(camera.segment_start_s) !== null &&
-        num(camera.segment_end_s) !== null,
-    );
+    return Boolean(camera?.mapping !== "unknown" && cameraSegment(camera));
   }
 
   function loadCamera(index, preserveTime) {
     const cameras = state.cameras;
     if (!cameras.length) {
+      const video = $("episode-video");
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+      state.playing = false;
       $("play-pause").disabled = true;
-      $("playhead").disabled = true;
+      $("video-error").classList.add("hidden");
       $("segment-note").textContent = "No camera media. Annotation-only mode remains available.";
+      updateTransport();
+      drawTraces();
       return;
     }
     const previous = cameras[state.cameraIndex] || null;
@@ -421,6 +431,7 @@
     errorBox.classList.add("hidden");
     errorBox.textContent = "";
 
+    const segment = cameraSegment(next);
     if (!next || next.availability === "missing" || !next.media_id) {
       video.removeAttribute("src");
       video.load();
@@ -430,7 +441,11 @@
     } else {
       video.src = `/api/media/${encodeURIComponent(next.media_id)}`;
       video.load();
-      $("play-pause").disabled = false;
+      $("play-pause").disabled = !segment;
+      if (!segment) {
+        errorBox.textContent = "Segment bounds are unknown or invalid; playback is disabled to avoid leaving the declared segment.";
+        errorBox.classList.remove("hidden");
+      }
     }
 
     const start = num(next?.segment_start_s);
@@ -699,24 +714,32 @@
     const camera = currentCamera();
     const video = $("episode-video");
     if (!camera || !video.getAttribute("src")) return;
-    const start = num(camera.segment_start_s);
-    if (start === null) return;
-    const target = start + state.episodeTime;
-    if (Number.isFinite(video.duration) && target > video.duration) {
-      video.currentTime = Math.max(0, video.duration - 0.001);
-    } else {
-      video.currentTime = target;
+    const segment = cameraSegment(camera);
+    if (!segment) return;
+    const playbackEnd = segment.start + (transportDuration() ?? segment.end - segment.start);
+    let target = Math.min(segment.start + state.episodeTime, Math.max(segment.start, playbackEnd - 0.001));
+    if (Number.isFinite(video.duration)) {
+      target = Math.min(target, Math.max(segment.start, video.duration - 0.001));
     }
+    video.currentTime = target;
   }
 
   function onVideoMetadata() {
     const camera = currentCamera();
     const video = $("episode-video");
-    if (!camera) return;
-    const start = num(camera.segment_start_s);
-    const end = num(camera.segment_end_s);
-    if (start !== null && end !== null && state.episodeTime === 0) {
-      state.episodeTime = 0;
+    const segment = cameraSegment(camera);
+    if (!segment) {
+      $("play-pause").disabled = true;
+      return;
+    }
+    if (Number.isFinite(video.duration) && segment.start >= video.duration) {
+      video.pause();
+      state.playing = false;
+      $("play-pause").disabled = true;
+      $("video-error").textContent = "The declared segment starts beyond the available media duration; playback is disabled.";
+      $("video-error").classList.remove("hidden");
+      updateTransport();
+      return;
     }
     syncVideoToEpisode();
     $("play-pause").disabled = false;
@@ -727,23 +750,24 @@
     const camera = currentCamera();
     const video = $("episode-video");
     if (!camera || !video.getAttribute("src")) return;
-    const start = num(camera.segment_start_s);
-    const end = num(camera.segment_end_s);
-    if (start === null || end === null) return;
+    const segment = cameraSegment(camera);
+    if (!segment) return;
     const mediaTime = video.currentTime;
-    if (mediaTime < start - 0.002) {
-      video.currentTime = start;
+    const playbackDuration = transportDuration() ?? segment.end - segment.start;
+    const playbackEnd = segment.start + playbackDuration;
+    if (mediaTime < segment.start - 0.002) {
+      video.currentTime = segment.start;
       return;
     }
-    if (mediaTime >= end - 0.002) {
+    if (mediaTime >= playbackEnd - 0.002) {
       video.pause();
       state.playing = false;
-      state.episodeTime = state.duration !== null ? Math.min(state.duration, end - start) : end - start;
+      state.episodeTime = playbackDuration;
       updateTransport();
       drawTraces();
       return;
     }
-    state.episodeTime = clamp(mediaTime - start, 0, state.duration ?? end - start);
+    state.episodeTime = clamp(mediaTime - segment.start, 0, playbackDuration);
     updateTransport();
     drawTraces();
   }
@@ -752,23 +776,26 @@
     const errorBox = $("video-error");
     errorBox.textContent = "Unreadable or unsupported video. Annotations and traces are preserved; media decoding is not claimed.";
     errorBox.classList.remove("hidden");
+    $("episode-video").pause();
+    state.playing = false;
     $("play-pause").disabled = true;
+    updateTransport();
   }
 
   function togglePlayback() {
     const camera = currentCamera();
     const video = $("episode-video");
-    if (!camera || !video.getAttribute("src")) return;
-    const start = num(camera.segment_start_s);
-    const end = num(camera.segment_end_s);
-    if (start === null || end === null) return;
+    const segment = cameraSegment(camera);
+    if (!camera || !segment || !video.getAttribute("src")) return;
+    const { start } = segment;
+    const playbackEnd = start + (transportDuration() ?? segment.end - start);
     if (state.playing) {
       video.pause();
       state.playing = false;
       updateTransport();
       return;
     }
-    if (video.currentTime < start || video.currentTime >= end - 0.01) {
+    if (video.currentTime < start || video.currentTime >= playbackEnd - 0.01) {
       video.currentTime = start;
       state.episodeTime = 0;
     }
@@ -784,29 +811,32 @@
   function seekEpisode(value) {
     const camera = currentCamera();
     const video = $("episode-video");
-    const duration = state.duration;
+    const duration = transportDuration();
     const raw = Number(value) || 0;
     const time = clamp(raw, 0, duration ?? raw);
     state.episodeTime = time;
-    if (camera && video.getAttribute("src")) {
-      const start = num(camera.segment_start_s);
-      const end = num(camera.segment_end_s);
-      if (start !== null) {
-        const target = start + time;
-        video.currentTime = end === null ? target : Math.min(target, Math.max(start, end - 0.001));
-      }
+    const segment = cameraSegment(camera);
+    if (segment && video.getAttribute("src")) {
+      const playbackEnd = segment.start + (duration ?? segment.end - segment.start);
+      const target = segment.start + time;
+      video.currentTime = Math.min(target, Math.max(segment.start, playbackEnd - 0.001));
     }
     updateTransport();
     drawTraces();
   }
 
   function updateTransport() {
-    const duration = state.duration;
+    const playbackLimit = transportDuration();
     const slider = $("playhead");
-    slider.max = String(duration ?? 1);
-    slider.disabled = duration === null;
-    slider.value = String(clamp(state.episodeTime, 0, duration ?? 1));
-    $("time-display").textContent = `${fmt(state.episodeTime)} / ${duration === null ? "unknown" : fmt(duration)} s`;
+    slider.max = String(playbackLimit ?? 1);
+    slider.disabled = playbackLimit === null;
+    slider.value = String(clamp(state.episodeTime, 0, playbackLimit ?? 1));
+    const episodeEnd = state.duration === null ? "unknown" : fmt(state.duration);
+    const segmentNote =
+      playbackLimit !== null && (state.duration === null || playbackLimit < state.duration)
+        ? ` (camera segment playback 0–${fmt(playbackLimit)} s)`
+        : "";
+    $("time-display").textContent = `${fmt(state.episodeTime)} / ${episodeEnd} s${segmentNote}`;
     $("play-pause").textContent = state.playing ? "Pause" : "Play";
   }
 
