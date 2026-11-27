@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en" data-app="episode-review">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>reBot episode review</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>reBot episode review</h1>
+      <span id="connection-status" class="badge badge-neutral">loading</span>
+    </div>
+    <div class="episode-picker">
+      <label for="episode-select">Episode</label>
+      <select id="episode-select"></select>
+      <button id="refresh-episodes" type="button" class="secondary">Refresh</button>
+    </div>
+  </header>
+
+  <div id="global-message" class="message hidden" role="status" aria-live="polite"></div>
+
+  <main class="layout">
+    <aside class="panel episodes-panel">
+      <h2>Episodes</h2>
+      <div id="episode-list" class="episode-list"></div>
+      <section class="meta">
+        <h3>Source</h3>
+        <dl id="source-meta"></dl>
+        <h3>Episode</h3>
+        <dl id="episode-meta"></dl>
+        <h3>Capabilities</h3>
+        <dl id="capabilities-meta"></dl>
+      </section>
+    </aside>
+
+    <section class="panel media-panel">
+      <div class="panel-head">
+        <h2>Media</h2>
+        <span id="mapping-badge" class="badge badge-neutral">no media</span>
+      </div>
+      <div id="camera-tabs" class="tabs"></div>
+      <div class="video-wrap">
+        <video id="episode-video" controls playsinline preload="metadata"></video>
+        <div id="video-error" class="media-error hidden"></div>
+      </div>
+      <div class="transport">
+        <button id="play-pause" type="button" disabled>Play</button>
+        <input id="playhead" type="range" min="0" max="1" step="0.001" value="0" aria-label="Episode time">
+        <span id="time-display" class="mono">0.00 / 0.00 s</span>
+      </div>
+      <div id="segment-note" class="hint">Select an episode to inspect its media.</div>
+
+      <h3>Named traces</h3>
+      <div id="trace-legend" class="trace-legend"></div>
+      <canvas id="trace-canvas" width="900" height="260" aria-label="Episode traces"></canvas>
+    </section>
+
+    <section class="panel editor-panel">
+      <div class="panel-head">
+        <h2>Labels</h2>
+        <span id="dirty-badge" class="badge badge-warn hidden">unsaved draft</span>
+      </div>
+
+      <div id="conflict-banner" class="banner hidden">
+        <strong>Revision conflict.</strong> Your draft is retained. Reload the latest revision to rebase, or review the saved content before choosing.
+        <div class="row">
+          <button id="conflict-reload" type="button" class="secondary">Reload latest</button>
+          <button id="conflict-review" type="button" class="secondary">Review latest</button>
+        </div>
+        <div id="conflict-latest" class="conflict-latest"></div>
+      </div>
+
+      <section class="instruction-editor">
+        <h3>Whole-task instruction</h3>
+        <textarea id="instruction-text" rows="3" placeholder="Publisher or reviewed whole-task instruction"></textarea>
+        <div class="row wrap">
+          <button id="save-instruction" type="button">Save draft</button>
+          <button id="approve-instruction" type="button" class="secondary">Approve unchanged</button>
+          <label class="inline">Reviewer <input id="instruction-reviewer" placeholder="required to approve"></label>
+        </div>
+        <div id="instruction-state" class="hint">No instruction loaded.</div>
+      </section>
+
+      <section class="label-editor">
+        <h3>Timed phase, narration, or note</h3>
+        <div class="grid two">
+          <label>Kind
+            <select id="label-kind">
+              <option value="action_segment">action segment</option>
+              <option value="narration">narration</option>
+              <option value="note">note</option>
+            </select>
+          </label>
+          <label>Phase
+            <select id="label-phase">
+              <option value="">unlabeled</option>
+              <option value="approach">approach</option>
+              <option value="grasp">grasp</option>
+              <option value="lift">lift</option>
+              <option value="transport">transport</option>
+              <option value="place">place</option>
+              <option value="release">release</option>
+              <option value="retreat">retreat</option>
+              <option value="recover">recover</option>
+              <option value="other">other</option>
+            </select>
+          </label>
+          <label>Start (episode s) <input id="label-start" type="number" step="0.001" min="0"></label>
+          <label>End (episode s) <input id="label-end" type="number" step="0.001" min="0"></label>
+          <label>Meaning
+            <select id="label-meaning">
+              <option value="">unknown</option>
+              <option value="intended">intended</option>
+              <option value="observed">observed</option>
+            </select>
+          </label>
+          <label>Outcome
+            <select id="label-outcome">
+              <option value="unknown">unknown</option>
+              <option value="success">success</option>
+              <option value="failure">failure</option>
+            </select>
+          </label>
+        </div>
+        <textarea id="label-text" rows="2" placeholder="Manual text is the label; speech is not transcribed"></textarea>
+        <div class="row wrap">
+          <button id="new-label" type="button" class="secondary">New label</button>
+          <button id="save-label" type="button">Save draft</button>
+          <button id="approve-label" type="button" class="secondary">Approve unchanged</button>
+          <label class="inline">Reviewer <input id="label-reviewer" placeholder="required to approve"></label>
+        </div>
+        <div id="label-state" class="hint">No timed label selected.</div>
+      </section>
+
+      <section class="audio-recorder">
+        <h3>Voice note <span class="muted">(optional, post-hoc context)</span></h3>
+        <div class="row wrap">
+          <button id="record-audio" type="button">Record</button>
+          <button id="stop-audio" type="button" class="secondary" disabled>Stop</button>
+          <button id="listen-audio" type="button" class="secondary" disabled>Listen</button>
+          <button id="discard-audio" type="button" class="secondary" disabled>Discard</button>
+        </div>
+        <div id="audio-status" class="hint">No clip attached. Manual text remains the label; audio is contextual media.</div>
+        <audio id="audio-player" controls class="hidden"></audio>
+      </section>
+
+      <section class="label-list">
+        <h3>Saved timed labels</h3>
+        <div id="label-list" class="list"></div>
+      </section>
+    </section>
+
+    <section class="panel review-panel">
+      <h2>Checks, findings, and task errors</h2>
+      <div class="row wrap">
+        <button id="run-validation" type="button">Run validation</button>
+        <label class="inline grow">Config JSON (optional)
+          <input id="validation-config" placeholder='{"required_checks":["schema","finite","timing"]}'>
+        </label>
+      </div>
+      <div id="validation-status" class="hint">No validation run in this session.</div>
+      <div id="validation-summary" class="summary"></div>
+      <div id="finding-list" class="list"></div>
+
+      <form id="finding-review-form" class="subform hidden">
+        <h3>Review selected finding</h3>
+        <div id="selected-finding" class="hint"></div>
+        <div class="grid two">
+          <label>Decision
+            <select id="finding-decision">
+              <option value="accepted">accepted</option>
+              <option value="needs_review">needs review</option>
+              <option value="rejected">rejected</option>
+            </select>
+          </label>
+          <label>Author <input id="finding-author" value="local-reviewer"></label>
+        </div>
+        <textarea id="finding-note" rows="2" placeholder="Review note"></textarea>
+        <div class="row">
+          <button type="submit">Save finding disposition</button>
+          <span id="finding-status" class="hint"></span>
+        </div>
+      </form>
+
+      <h3>Human task-error annotation</h3>
+      <p class="hint">Separate from automated finding dispositions. Unknown or occluded outcomes stay unknown. Failed attempts and recoveries are separate records.</p>
+      <form id="error-form" class="grid two">
+        <label>Code
+          <select id="error-code">
+            <option value="missed_grasp">missed_grasp</option>
+            <option value="drop">drop</option>
+            <option value="incorrect_placement">incorrect_placement</option>
+            <option value="other">other</option>
+          </select>
+        </label>
+        <label>Confirmation
+          <select id="error-confirmation">
+            <option value="proposed">proposed</option>
+            <option value="confirmed">confirmed</option>
+            <option value="rejected">rejected</option>
+            <option value="inconclusive">inconclusive</option>
+          </select>
+        </label>
+        <label>Start (episode s) <input id="error-start" type="number" step="0.001" min="0"></label>
+        <label>End (episode s, blank for point) <input id="error-end" type="number" step="0.001" min="0"></label>
+        <label class="wide">Evidence references <input id="error-evidence" placeholder="record IDs, sample IDs, media IDs (comma separated)"></label>
+        <label class="wide">Description <textarea id="error-description" rows="2" placeholder="What was observed?"></textarea></label>
+        <label class="wide">Suspected cause (kept separate) <textarea id="error-cause" rows="2" placeholder="Do not present inference as confirmation"></textarea></label>
+        <label class="wide">Recovery reference <input id="error-recovery" placeholder="optional record ID"></label>
+        <div class="row">
+          <button type="submit">Save error event</button>
+          <span id="error-status" class="hint"></span>
+        </div>
+      </form>
+      <div id="error-list" class="list"></div>
+    </section>
+
+    <section class="panel export-panel">
+      <h2>Export preview</h2>
+      <div class="row wrap">
+        <label class="inline">Purpose
+          <select id="export-purpose">
+            <option value="annotation_only">annotation_only</option>
+            <option value="failure_analysis">failure_analysis</option>
+            <option value="robot_action_candidate">robot_action_candidate</option>
+          </select>
+        </label>
+        <button id="preview-export" type="button">Preview</button>
+        <button id="run-export" type="button" class="secondary">Export</button>
+      </div>
+      <div id="export-status" class="hint">Preview before saving. Export never claims training readiness.</div>
+      <div id="export-result" class="summary"></div>
+    </section>
+
+    <section class="panel harness-panel">
+      <h2>Mock harness</h2>
+      <div class="row wrap">
+        <label class="inline grow">Approved instruction
+          <select id="harness-instruction"></select>
+        </label>
+        <button id="run-harness" type="button">Submit mock request</button>
+      </div>
+      <div id="harness-status" class="hint">Mock mode only. No robot controls or execution are exposed.</div>
+      <div id="harness-result" class="summary"></div>
+    </section>
+  </main>
+
+  <div id="nav-dialog" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="nav-title">
+    <div class="modal-card">
+      <h2 id="nav-title">Unsaved changes</h2>
+      <p>Save drafts before leaving this episode, or discard them. Active audio capture will be stopped.</p>
+      <div class="row">
+        <button id="nav-save" type="button">Save all drafts</button>
+        <button id="nav-discard" type="button" class="secondary">Discard and leave</button>
+        <button id="nav-cancel" type="button" class="secondary">Cancel</button>
+      </div>
+      <div id="nav-status" class="hint"></div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
