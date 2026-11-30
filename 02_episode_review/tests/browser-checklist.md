@@ -39,6 +39,8 @@ pipeline/checker/harness siblings. Record browser/OS versions and results in
       message retains the draft and offers reload/review recovery.
 - [ ] Review an automated finding, then separately create a human error event;
       verify the two decisions are not conflated.
+- [ ] Edit a finding decision/note and navigate away; verify save/discard
+      handling retains or explicitly discards the finding review.
 
 ## Microphone lifecycle
 

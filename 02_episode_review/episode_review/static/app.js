@@ -26,6 +26,7 @@
     validation: null,
     findings: [],
     selectedFinding: null,
+    findingDirty: false,
     instruction: null,
     label: null,
     audioGeneration: 0,
@@ -223,6 +224,7 @@
       state.duration = num(bundle.duration_s);
       state.validation = latestValidation(records);
       state.selectedFinding = null;
+      state.findingDirty = false;
       state.findings = [];
       state.lastExport = null;
       state.lastHarness = null;
@@ -614,6 +616,7 @@
       findingsBox.innerHTML = "";
       state.findings = [];
       state.selectedFinding = null;
+      state.findingDirty = false;
       $("finding-review-form").classList.add("hidden");
       return;
     }
@@ -688,6 +691,7 @@
       )
     ) {
       state.selectedFinding = null;
+      state.findingDirty = false;
     }
     if (state.selectedFinding) {
       const ref = state.selectedFinding;
@@ -746,6 +750,7 @@
         state.label?.dirty ||
         state.audio.dirty ||
         state.errorDirty ||
+        state.findingDirty ||
         state.audio.blob ||
         (state.audio.recorder && state.audio.recorder.state === "recording"),
     );
@@ -1648,8 +1653,10 @@
     try {
       const record = await saveRecord("finding_review", recordId, payload, existing ? existing.revision : 0);
       replaceRecord(record);
+      state.findingDirty = false;
       $("finding-status").textContent = `Disposition saved at revision ${record.revision}.`;
       renderValidation();
+      updateDirtyUi();
       setMessage("Finding disposition saved separately from human task-error records.", "good");
       return true;
     } catch (error) {
@@ -1956,6 +1963,10 @@
       $("nav-status").textContent = "Timed-label draft could not be saved. Resolve the error before leaving.";
       return false;
     }
+    if (state.findingDirty && !(await saveFindingReview(null))) {
+      $("nav-status").textContent = "Finding review could not be saved. Resolve the error before leaving.";
+      return false;
+    }
     if (state.errorDirty && !(await saveErrorEvent(null))) {
       $("nav-status").textContent = "Error-event draft could not be saved. Resolve the error before leaving.";
       return false;
@@ -1983,6 +1994,9 @@
       renderLabelState();
     }
     resetErrorForm();
+    state.findingDirty = false;
+    $("finding-decision").value = "accepted";
+    $("finding-note").value = "";
     clearConflict();
     updateDirtyUi();
   }
@@ -2046,11 +2060,23 @@
     $("finding-list").addEventListener("click", (event) => {
       const button = event.target.closest("[data-finding-index]");
       if (!button) return;
-      state.selectedFinding = state.findings[Number(button.dataset.findingIndex)] || null;
-      if (state.selectedFinding) {
+      if (state.findingDirty && !window.confirm("Discard the unsaved finding review?")) return;
+      state.findingDirty = false;
+      const ref = state.findings[Number(button.dataset.findingIndex)] || null;
+      state.selectedFinding = ref;
+      if (ref) {
+        const existing = findingReviewFor(ref);
         $("finding-status").textContent = "";
+        $("finding-decision").value = existing?.payload?.decision || "accepted";
+        $("finding-note").value = existing?.payload?.note || "";
+        $("finding-author").value = existing?.payload?.author || "local-reviewer";
         renderValidation();
       }
+      updateDirtyUi();
+    });
+    $("finding-review-form").addEventListener("input", () => {
+      state.findingDirty = true;
+      updateDirtyUi();
     });
     $("finding-review-form").addEventListener("submit", saveFindingReview);
 
