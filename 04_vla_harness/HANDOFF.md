@@ -62,7 +62,8 @@ action_validation, mock_action, execution_allowed, blockers
 
 With `instruction_ref`, the harness requires all of:
 
-- exact annotation record ID and revision;
+- exact annotation record ID and revision, both positive integers;
+- a supported `rebot.parallel/1` annotation envelope;
 - no newer revision of the same record (stale reference is rejected);
 - record `kind="annotation"` and `payload.annotation_kind="instruction"`;
 - `review_state="approved"` and a nonempty `reviewer`;
@@ -70,7 +71,7 @@ With `instruction_ref`, the harness requires all of:
 - matching `task_id`;
 - matching semantic `instruction_id`/`instruction_revision`;
 - matching `episode_key` against the supplied bundle;
-- matching bundle task ID when the bundle declares one.
+- a bundle that declares a matching `task.task_id` (missing task context blocks).
 
 Binding failures produce a valid blocked run with plan status `rejected` and a
 named blocker, not an exception:
