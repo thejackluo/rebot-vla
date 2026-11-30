@@ -175,7 +175,13 @@
   };
 
   function episodePath(suffix = "") {
-    return `/api/episodes/${encodeURIComponent(state.episodeKey)}${suffix}`;
+    return `/api/episodes/${encodeURIComponent(state.episodeKey || "")}${suffix}`;
+  }
+
+  function requireEpisode(statusId) {
+    if (state.episodeKey && state.bundle) return true;
+    if (statusId) $(statusId).textContent = "Open an episode first.";
+    return false;
   }
 
   // ---------------------------------------------------------------- loading
@@ -1029,6 +1035,7 @@
   }
 
   async function startRecording() {
+    if (!requireEpisode("audio-status")) return;
     if (state.audio.recorder && state.audio.recorder.state === "recording") return;
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
       $("audio-status").textContent = "MediaRecorder or microphone access is unavailable in this browser. Text-only labeling remains operational.";
@@ -1535,6 +1542,7 @@
 
   async function saveErrorEvent(event) {
     if (event) event.preventDefault();
+    if (!requireEpisode("error-status")) return false;
     const description = $("error-description").value.trim();
     if (!description) {
       $("error-status").textContent = "Description is required.";
@@ -1694,6 +1702,7 @@
 
   // ---------------------------------------------------------------- validation
   async function runValidation() {
+    if (!requireEpisode("validation-status")) return;
     const raw = $("validation-config").value.trim();
     let config = null;
     if (raw) {
@@ -1785,6 +1794,7 @@
   }
 
   async function previewExport() {
+    if (!requireEpisode("export-status")) return;
     const purpose = $("export-purpose").value;
     $("export-status").textContent = "Building export preview…";
     try {
@@ -1798,6 +1808,7 @@
   }
 
   async function runExport() {
+    if (!requireEpisode("export-status")) return;
     const purpose = $("export-purpose").value;
     $("export-status").textContent = "Saving export through the pipeline…";
     try {
@@ -1834,6 +1845,7 @@
   }
 
   async function submitHarness() {
+    if (!requireEpisode("harness-status")) return;
     const selected = $("harness-instruction").value;
     const approved = state.records.find(
       (record) =>

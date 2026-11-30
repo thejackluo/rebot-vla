@@ -104,6 +104,14 @@ class ApiTestCase(unittest.TestCase):
             "invalid_record",
         )
         self.assert_error(
+            self.client.put(
+                f"/api/episodes/{self.key}/records/annotation/ann%5Cbad",
+                json={"payload": payload, "expected_revision": 0},
+            ),
+            422,
+            "invalid_record",
+        )
+        self.assert_error(
             self.client.put(url, json={"payload": payload}),
             422,
             "invalid_record",

@@ -296,7 +296,13 @@ def create_app(
     async def put_record(episode_key: str, kind: str, record_id: str, request: Request):
         if kind not in RECORD_KINDS:
             raise ApiError("invalid_record", f"Unsupported record kind '{kind}'.", {"kind": kind})
-        if not record_id or record_id in {".", ".."}:
+        if (
+            not record_id
+            or record_id in {".", ".."}
+            or "/" in record_id
+            or "\\" in record_id
+            or "\x00" in record_id
+        ):
             raise ApiError("invalid_record", "Record ID is invalid.", {"record_id": record_id})
         body = await _read_json_object(request)
         payload = _validate_record_payload(body.get("payload"), kind)
