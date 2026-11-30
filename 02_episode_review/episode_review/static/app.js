@@ -685,7 +685,11 @@
       (record) =>
         record.kind === "annotation" &&
         record.payload?.annotation_kind === "instruction" &&
-        record.payload?.review_state === "approved",
+        record.payload?.review_state === "approved" &&
+        typeof record.payload?.instruction_id === "string" &&
+        record.payload.instruction_id.length > 0 &&
+        Number.isInteger(record.payload?.instruction_revision) &&
+        record.payload.instruction_revision >= 1,
     );
     select.innerHTML =
       '<option value="">Standalone mock (no instruction_ref)</option>' +
@@ -1839,11 +1843,26 @@
         record.payload?.review_state === "approved",
     );
     const task = state.bundle.task || {};
+    if (typeof task.task_id !== "string" || !task.task_id) {
+      $("harness-status").textContent =
+        "This episode has no task_id, so a harness request cannot carry verified task context.";
+      return;
+    }
     let instructionRef = null;
     let prompt = task.text || "";
     if (selected) {
       if (!approved) {
         $("harness-status").textContent = "The selected instruction is not an approved annotation revision.";
+        return;
+      }
+      if (
+        typeof approved.payload.instruction_id !== "string" ||
+        !approved.payload.instruction_id ||
+        !Number.isInteger(approved.payload.instruction_revision) ||
+        approved.payload.instruction_revision < 1
+      ) {
+        $("harness-status").textContent =
+          "This approved instruction has no bindable semantic instruction reference. Use standalone mock planning or update the instruction metadata.";
         return;
       }
       instructionRef = {
