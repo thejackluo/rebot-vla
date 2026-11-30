@@ -317,11 +317,25 @@
       .join("");
 
     const capabilities = bundle.capabilities || {};
-    $("capabilities-meta").innerHTML = Object.keys(capabilities).length
+    const capabilityRows = Object.keys(capabilities).length
       ? Object.entries(capabilities)
-          .map(([key, value]) => `<dt>${esc(key)}</dt><dd>${esc(value)}</dd>`)
+          .map(([key, value]) => {
+            const text =
+              value !== null && typeof value === "object" ? JSON.stringify(value) : value;
+            return `<dt>${esc(key)}</dt><dd>${esc(text)}</dd>`;
+          })
           .join("")
       : "<dt>capabilities</dt><dd>unknown</dd>";
+    const qualityEvents = Array.isArray(bundle.quality_events) ? bundle.quality_events : [];
+    const qualityRows = qualityEvents.length
+      ? qualityEvents
+          .map(
+            (event, index) =>
+              `<dt>quality[${index}]</dt><dd class="mono">${esc(JSON.stringify(event))}</dd>`,
+          )
+          .join("")
+      : "<dt>quality_events</dt><dd>none declared</dd>";
+    $("capabilities-meta").innerHTML = capabilityRows + qualityRows;
   }
 
   function renderEpisodeList() {

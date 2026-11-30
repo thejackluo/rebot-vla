@@ -494,6 +494,7 @@ class ApiTestCase(unittest.TestCase):
         self.assertIn("text/html", response.headers["content-type"])
         self.assertIn("episode-review", response.text)
         self.assertIn("/static/app.js", response.text)
+        self.assertIn("Capabilities &amp; quality", response.text)
         self.assertNotIn('id="episode-video" controls', response.text)
         self.assertIn('id="episode-video" playsinline', response.text)
 
