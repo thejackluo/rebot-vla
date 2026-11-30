@@ -1284,8 +1284,14 @@
     state.audio.url = null;
     state.audio.blob = null;
     state.audio.mediaId = null;
+    state.audio.contentType = null;
+    state.audio.duration = null;
+    state.audio.chunks = [];
     state.audio.dirty = false;
     state.audio.recorder = null;
+    $("audio-player").removeAttribute("src");
+    $("audio-player").classList.add("hidden");
+    updateAudioUi();
   }
 
   // ---------------------------------------------------------------- records
