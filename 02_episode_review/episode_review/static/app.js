@@ -43,6 +43,7 @@
       discardOnStop: false,
     },
     errorDirty: false,
+    errorRecordId: null,
     conflict: null,
     pendingNav: null,
     loadGeneration: 0,
@@ -1370,8 +1371,14 @@
     $("label-meaning").value = "";
     $("label-outcome").value = "unknown";
     $("label-text").value = "";
-    const start = state.episodeTime;
-    const end = state.duration === null ? "" : Math.min(state.duration, start + Math.max(0.05, Math.min(0.5, state.duration - start)));
+    let start = state.episodeTime;
+    if (state.duration !== null && start >= state.duration) {
+      start = Math.max(0, state.duration - 0.05);
+    }
+    const end =
+      state.duration === null
+        ? ""
+        : Math.min(state.duration, start + Math.max(0.001, Math.min(0.5, state.duration - start)));
     $("label-start").value = start.toFixed(3);
     $("label-end").value = end === "" ? "" : end.toFixed(3);
     $("label-reviewer").value = "";
@@ -1495,7 +1502,8 @@
       reviewer: approve ? reviewer : null,
       plan_step_ref: null,
     };
-    const recordId = label.recordId || nowId(`ann-${kind}`);
+    if (!label.recordId) label.recordId = nowId(`ann-${kind}`);
+    const recordId = label.recordId;
     try {
       const record = await saveRecord("annotation", recordId, payload, label.revision);
       state.label = {
@@ -1561,10 +1569,12 @@
       author: "local-reviewer",
       recovery_ref: $("error-recovery").value.trim() || null,
     };
+    if (!state.errorRecordId) state.errorRecordId = nowId("error");
     try {
-      const record = await saveRecord("error_event", nowId("error"), payload, 0);
+      const record = await saveRecord("error_event", state.errorRecordId, payload, 0);
       replaceRecord(record);
       state.errorDirty = false;
+      state.errorRecordId = null;
       resetErrorForm();
       renderErrors();
       updateDirtyUi();
@@ -1572,7 +1582,7 @@
       setMessage("Human task-error event saved separately from automated findings.", "good");
       return true;
     } catch (error) {
-      handleSaveError(error, "error", "new");
+      handleSaveError(error, "error", state.errorRecordId);
       $("error-status").textContent = `Save failed: ${error.message}`;
       return false;
     }
@@ -1584,6 +1594,7 @@
     $("error-confirmation").value = "proposed";
     $("error-status").textContent = "";
     state.errorDirty = false;
+    state.errorRecordId = null;
   }
 
   async function saveFindingReview(event) {
