@@ -71,7 +71,11 @@ With `instruction_ref`, the harness requires all of:
 - matching `task_id`;
 - matching semantic `instruction_id`/`instruction_revision`;
 - matching `episode_key` against the supplied bundle;
-- a bundle that declares a matching `task.task_id` (missing task context blocks).
+- bundle task context (a missing `task` object blocks); when the publisher
+  declares a non-null `task.task_id` it must match, while a null publisher
+  `task_id` is allowed because public LeRobot tables may expose text and a
+  native index without a semantic ID. The request and approved annotation still
+  carry the project-assigned identity.
 
 Binding failures produce a valid blocked run with plan status `rejected` and a
 named blocker, not an exception:
@@ -205,10 +209,16 @@ C:\miniconda3\python.exe 04_vla_harness\run_tests.py
 Actual result on Python 3.13.5:
 
 ```text
-Ran 99 tests in 1.539s
+Ran 100 tests in 1.684s
 OK
-summary: run=99 failures=0 errors=0 skipped=0
+summary: run=100 failures=0 errors=0 skipped=0
 ```
+
+Real composed check (after Milestone 1 merge, pinned public episode): an
+approved instruction annotation with the publisher's exact prompt returns
+`needs_grounding`, steps `s1`–`s6`, `execution_allowed=false`, and only the
+`grounding_unavailable` blocker. The publisher exposes no semantic `task_id`,
+so the null-publisher-ID rule above is exercised by that run.
 
 Tests cover approved/stale/unreviewed/rejected/narration/wrong-task/mismatched
 bindings, malformed/missing annotation envelope fields and episode task context,
@@ -222,8 +232,9 @@ model package, simulator, or robot control.
 
 - Real checkpoint inference, learned parsing, model timing, simulation,
   inverse kinematics, controller mapping, hardware, and execution.
-- Integration with the Milestone 1 pipeline, Milestone 2 HTTP composition, or
-  Milestone 3 validation service (this harness accepts plain dictionaries).
+- Integration with the Milestone 2 HTTP composition, and the full visual demo,
+  remain pending Milestone 2's composed stage (the Milestone 1 binding and
+  Milestone 3 validation were exercised directly with plain dictionaries).
 - Expert-action export enforcement beyond leaving every run `mode="mock"`,
   `execution_allowed=False`, and mock actions explicitly `fixture=true`.
 - Deep validation of unrelated malformed entries in a large annotations list;
