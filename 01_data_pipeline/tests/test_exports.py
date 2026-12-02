@@ -215,6 +215,80 @@ class ExportTests(unittest.TestCase):
             "annotation_only",
         )
 
+    def test_annotation_only_links_immutable_evidence(self):
+        self._approved_annotation()
+        self.service.save_record(
+            "validation_report",
+            "run-1",
+            self.episode,
+            {"schema_version": "rebot.validation/1", "integrity_status": "warn"},
+            0,
+        )
+        self.service.save_record(
+            "harness_run",
+            "run-2",
+            self.episode,
+            {"schema_version": "rebot.harness-run/1", "status": "needs_grounding"},
+            0,
+        )
+        export = self.service.export_episode(self.episode, "annotation_only")
+        kinds = {ref["kind"] for ref in export["included_records"]}
+        self.assertEqual(kinds, {"annotation", "validation_report", "harness_run"})
+        self.assertIn("simulation_ref", export)
+        self.assertIsNone(export["simulation_ref"])
+
+    def test_reopen_export_returns_exact_archived_revisions(self):
+        approved = self._approved_annotation()
+        self.service.save_record(
+            "validation_report",
+            "run-1",
+            self.episode,
+            {"schema_version": "rebot.validation/1", "integrity_status": "fail"},
+            0,
+        )
+        exported = self.service.export_episode(self.episode, "annotation_only")
+
+        # The active annotation changes after the export.
+        edited = self.service.save_record(
+            "annotation",
+            approved["record_id"],
+            self.episode,
+            dict(approved["payload"], text="Changed after export.", review_state="unreviewed", reviewer=None),
+            approved["revision"],
+        )
+        self.assertEqual(edited["revision"], 2)
+
+        reopened = self.service.reopen_export(exported["export_id"])
+        self.assertEqual(set(reopened), {"manifest", "records", "assets"})
+        self.assertEqual(reopened["manifest"]["export_id"], exported["export_id"])
+        self.assertEqual(
+            reopened["manifest"]["included_records"], exported["included_records"]
+        )
+        archived = {
+            (record["kind"], record["record_id"]): record for record in reopened["records"]
+        }
+        annotation = archived[("annotation", approved["record_id"])]
+        self.assertEqual(annotation["revision"], 1)
+        self.assertEqual(annotation["payload"]["text"], "Pick up the vial.")
+        self.assertIn(("validation_report", "run-1"), archived)
+        self.assertEqual(
+            sorted(ref["role"] for ref in reopened["assets"]),
+            ["annotation_audio", "manifest", "source_video", "source_video"],
+        )
+        by_role = {}
+        for ref in reopened["assets"]:
+            by_role.setdefault(ref["role"], []).append(ref["availability"])
+        self.assertEqual(by_role["manifest"], ["available"])
+        self.assertEqual(by_role["annotation_audio"], ["available"])
+        # The shared fixture declares cameras but registers no media files.
+        self.assertEqual(by_role["source_video"], ["unknown", "unknown"])
+
+        assert_domain_error(self, "not_found", self.service.reopen_export, "export-unknown")
+
+    def test_reopen_rejects_malformed_export_ids(self):
+        assert_domain_error(self, "invalid_record", self.service.reopen_export, "")
+        assert_domain_error(self, "invalid_record", self.service.reopen_export, "../escape")
+
 
 if __name__ == "__main__":
     unittest.main()
