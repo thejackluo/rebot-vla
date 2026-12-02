@@ -13,7 +13,7 @@ import re
 
 SCHEMA_VERSION = "rebot.parallel/1"
 
-SOURCE_KINDS = ("lerobot", "collector_csv", "video_only", "fixture")
+SOURCE_KINDS = ("lerobot", "collector_csv", "simulation_export", "video_only", "fixture")
 POPULATIONS = ("physical", "simulation", "synthetic_fixture", "mixed", "unknown")
 PERMISSIONS = ("unverified", "permitted", "restricted")
 OUTCOMES = ("success", "failure", "unknown")
@@ -477,6 +477,14 @@ def _validate_stream(name, stream, quality_events):
         domain_error("invalid_record", f"stream {name} has unsupported semantics")
     if stream["population"] not in POPULATIONS:
         domain_error("invalid_record", f"stream {name} has unsupported population")
+    if "nominal_rate_hz" in stream:
+        rate = stream["nominal_rate_hz"]
+        if rate is not None and (not finite_number(rate) or float(rate) <= 0):
+            domain_error(
+                "invalid_record",
+                f"stream {name} nominal_rate_hz must be a positive finite number or null",
+                {"stream": name, "nominal_rate_hz": rate},
+            )
     if not isinstance(stream["samples"], list):
         domain_error("invalid_record", f"stream {name} samples must be a list")
     for sample in stream["samples"]:
@@ -511,6 +519,89 @@ def _validate_stream(name, stream, quality_events):
         if "file_id" not in sample["source_ref"]:
             domain_error("invalid_record", f"stream {name} source_ref requires file_id")
     validate_quality_events(quality_events)
+
+
+SIMULATION_KEYS = (
+    "simulation_id",
+    "revision",
+    "execution_kind",
+    "engine",
+    "model",
+    "control",
+    "clock",
+    "seed",
+    "initial_state_ref",
+    "outcome_evidence",
+)
+SIMULATION_EXECUTION_KINDS = ("simulator_run", "fixture_only")
+OUTCOME_METHODS = ("predicate", "operator", "unknown")
+
+
+def validate_simulation_object(simulation):
+    """Validate the optional ``simulation`` provenance object (shallow)."""
+    if not isinstance(simulation, dict):
+        domain_error("invalid_record", "bundle simulation must be an object")
+    missing = [key for key in SIMULATION_KEYS if key not in simulation]
+    if missing:
+        domain_error(
+            "invalid_record",
+            "bundle simulation is missing fields",
+            {"missing": missing},
+        )
+    if not isinstance(simulation["simulation_id"], str) or not simulation["simulation_id"]:
+        domain_error("invalid_record", "simulation_id must be a nonempty string")
+    if not isinstance(simulation["revision"], str) or not simulation["revision"]:
+        domain_error("invalid_record", "simulation revision must be a nonempty string")
+    if simulation["execution_kind"] not in SIMULATION_EXECUTION_KINDS:
+        domain_error(
+            "invalid_record",
+            "unsupported simulation execution_kind",
+            {"execution_kind": simulation["execution_kind"]},
+        )
+    for key in ("engine", "model", "control", "clock"):
+        if not isinstance(simulation[key], dict):
+            domain_error("invalid_record", f"simulation {key} must be an object")
+    clock = simulation["clock"]
+    if not isinstance(clock.get("id"), str) or not clock["id"]:
+        domain_error("invalid_record", "simulation clock requires a nonempty id")
+    if clock.get("unit") != "s":
+        domain_error("invalid_record", "simulation clock unit must be 's'")
+    if not isinstance(clock.get("reset_per_episode"), bool):
+        domain_error("invalid_record", "simulation clock reset_per_episode must be boolean")
+    control = simulation["control"]
+    for key in ("method", "revision"):
+        value = control.get(key)
+        if value is not None and (not isinstance(value, str) or not value):
+            domain_error("invalid_record", f"simulation control {key} must be a nonempty string or null")
+    if control.get("action_semantics") not in STREAM_SEMANTICS:
+        domain_error("invalid_record", "simulation control has unsupported action_semantics")
+    for key, value in simulation["engine"].items():
+        if value is not None and not isinstance(value, str):
+            domain_error("invalid_record", "simulation engine values must be strings or null")
+    for key, value in simulation["model"].items():
+        if key not in ("robot_type", "asset_ref", "sha256"):
+            domain_error("invalid_record", "unsupported simulation model field", {"field": key})
+        if value is not None and not isinstance(value, str):
+            domain_error("invalid_record", "simulation model values must be strings or null")
+    seed = simulation["seed"]
+    if seed is not None and (not isinstance(seed, int) or isinstance(seed, bool)):
+        domain_error("invalid_record", "simulation seed must be an integer or null")
+    if simulation["initial_state_ref"] is not None and not isinstance(
+        simulation["initial_state_ref"], str
+    ):
+        domain_error("invalid_record", "simulation initial_state_ref must be a string or null")
+    evidence = simulation["outcome_evidence"]
+    if not isinstance(evidence, dict):
+        domain_error("invalid_record", "simulation outcome_evidence must be an object")
+    if evidence.get("status") not in OUTCOMES:
+        domain_error("invalid_record", "simulation outcome_evidence has unsupported status")
+    if evidence.get("method") not in OUTCOME_METHODS:
+        domain_error("invalid_record", "simulation outcome_evidence has unsupported method")
+    for key in ("predicate_ref", "evidence_ref"):
+        value = evidence.get(key)
+        if value is not None and not isinstance(value, str):
+            domain_error("invalid_record", f"simulation outcome_evidence {key} must be a string or null")
+    return simulation
 
 
 def validate_episode_bundle(bundle):
@@ -576,6 +667,8 @@ def validate_episode_bundle(bundle):
         domain_error("invalid_record", "bundle streams must be an object")
     for name, stream in bundle["streams"].items():
         _validate_stream(name, stream, bundle["quality_events"])
+    if "simulation" in bundle and bundle["simulation"] is not None:
+        validate_simulation_object(bundle["simulation"])
     if not isinstance(bundle["cameras"], list):
         domain_error("invalid_record", "bundle cameras must be a list")
     for camera in bundle["cameras"]:
