@@ -299,8 +299,22 @@ class LeRobotV3Adapter:
             "width": self._camera_dimension(feature, 1),
             "height": self._camera_dimension(feature, 0),
             "fps": self.fps,
-            "has_audio": None,
+            "has_audio": self._camera_has_audio(feature),
         }
+
+    def _camera_has_audio(self, feature: str):
+        """Read the publisher's declared audio flag; unknown stays null."""
+        info = self.features.get(feature)
+        if isinstance(info, dict):
+            nested = info.get("info")
+            if isinstance(nested, dict) and isinstance(nested.get("has_audio"), bool):
+                return nested["has_audio"]
+            if isinstance(info.get("has_audio"), bool):
+                return info["has_audio"]
+        options = self._camera_options(feature)
+        if isinstance(options.get("has_audio"), bool):
+            return options["has_audio"]
+        return None
 
     def _camera_options(self, feature: str) -> dict:
         cameras = self.profile.get("camera_features", {})

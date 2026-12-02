@@ -81,6 +81,7 @@ class LeRobotAdapterTests(unittest.TestCase):
         self.assertEqual(first_camera["availability"], "available")
         self.assertNotEqual(first_camera["mapping"], "verified")
         self.assertEqual(first_camera["mapping"], "metadata_only")
+        self.assertIs(first_camera["has_audio"], False)
 
         # Media resolution returns the exact registered path for each episode.
         resolved = service.resolve_media(first_camera["media_id"])

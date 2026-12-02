@@ -120,6 +120,7 @@ def make_lerobot_dataset(
             "dtype": "video",
             "shape": [4, 4, 3],
             "names": ["height", "width", "channel"],
+            "info": {"has_audio": False, "video.fps": 10},
         },
     }
     if declare_action:
