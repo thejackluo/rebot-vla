@@ -103,6 +103,33 @@ class WorkspaceStore:
             for record in sorted(latest.values(), key=lambda r: (r["kind"], r["record_id"]))
         ]
 
+    def read_history(self, episode_key: str) -> list[dict]:
+        return copy.deepcopy(self._read_history(episode_key))
+
+    def read_revision(
+        self, episode_key: str, kind: str, record_id: str, revision: int
+    ) -> dict:
+        for record in self._read_history(episode_key):
+            if (
+                record["kind"] == kind
+                and record["record_id"] == record_id
+                and record["revision"] == revision
+            ):
+                return copy.deepcopy(record)
+        domain_error(
+            "not_found",
+            "record revision is not in the workspace history",
+            {"kind": kind, "record_id": record_id, "revision": revision},
+        )
+
+    def asset_descriptors(self) -> list[dict]:
+        descriptors = []
+        for media_id in sorted(self._load_index()):
+            descriptor = self.asset_descriptor(media_id)
+            if descriptor is not None:
+                descriptors.append(descriptor)
+        return descriptors
+
     def latest(self, episode_key: str) -> dict[tuple[str, str], dict]:
         return {
             (record["kind"], record["record_id"]): record

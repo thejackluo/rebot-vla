@@ -13,6 +13,7 @@ __all__ = [
     "build_export",
     "load_manifest",
     "rebind_manifest",
+    "reopen_export",
 ]
 
 
@@ -25,7 +26,7 @@ def __getattr__(name):
         from . import service
 
         return getattr(service, name)
-    if name in ("build_export", "load_manifest", "rebind_manifest"):
+    if name in ("build_export", "load_manifest", "rebind_manifest", "reopen_export"):
         from . import exports
 
         return getattr(exports, name)
