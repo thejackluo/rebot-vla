@@ -210,16 +210,21 @@ def _resolve_instruction_binding(
         )
 
     bundle_task = bundle.get("task")
-    if not isinstance(bundle_task, dict) or not _is_nonempty_string(bundle_task.get("task_id")):
+    if not isinstance(bundle_task, dict):
         return _blocker(
             "episode_context_missing",
-            "The supplied bundle must declare a task_id to verify instruction context.",
+            "The supplied bundle must declare task context to verify the instruction.",
         )
-    if bundle_task.get("task_id") != request["task_id"]:
+    bundle_task_id = bundle_task.get("task_id")
+    if bundle_task_id is not None and bundle_task_id != request["task_id"]:
         return _blocker(
             "episode_task_mismatch",
             "The supplied bundle task_id does not match the request task_id.",
         )
+    # Publisher data may expose task text and a native index without a semantic
+    # task_id (for example native LeRobot tables). The request and the approved
+    # annotation still carry the project-assigned identity, and episode/source
+    # binding above is exact, so a null publisher task_id is not a blocker.
 
     return None
 

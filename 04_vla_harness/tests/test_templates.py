@@ -357,6 +357,22 @@ class InstructionBindingRejectionTests(unittest.TestCase):
         bundle.pop("task")
         self.assert_rejected("episode_context_missing", bundle=bundle)
 
+    def test_null_publisher_task_id_still_binds_the_project_task(self) -> None:
+        bundle = fixture_bundle()
+        bundle["task"]["task_id"] = None
+        result = run_harness(
+            harness_request(), bundle=bundle, annotations=approved_annotations()
+        )
+        self.assertEqual(result["plan"]["status"], "needs_grounding")
+        self.assertEqual(
+            [blocker["code"] for blocker in result["blockers"]],
+            ["grounding_unavailable"],
+        )
+        self.assertFalse(result["execution_allowed"])
+        self.assertEqual(
+            result["instruction_ref"]["record_id"], "ann-instruction-1"
+        )
+
     def test_rejected_binding_keeps_template_steps_but_no_execution(self) -> None:
         annotations = approved_annotations()
         annotations[0]["payload"]["review_state"] = "unreviewed"
