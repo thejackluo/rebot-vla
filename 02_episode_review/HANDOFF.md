@@ -62,7 +62,9 @@ Coverage includes route shapes, stale revisions, interval validation, audio uplo
 
 Automated API/static checks passed. The browser checklist exists at `02_episode_review/tests/browser-checklist.md`, but actual target-browser microphone, media decoding, range seeking, and canvas behavior were not run in this pass. Those items remain explicit manual pending checks, not successful test claims.
 
-A read-only full cross-component smoke passed through this app with the real Milestone 1 `PipelineService`, Milestone 3 checker, and Milestone 4 harness, using the shared fixture in a temporary workspace. It exercised saved/approved instruction records, validation persistence, approved harness binding with a `needs_grounding` mock plan, annotation export preview, manifest export/retrieval, and byte-range media reads. The `run.py` launcher itself was not started against a single merged worktree; that remains an integration step after branches are combined.
+A read-only full cross-component smoke passed through this app with the real Milestone 1 `PipelineService`, Milestone 3 checker, and Milestone 4 harness, using the shared fixture in a temporary workspace. It exercised saved/approved instruction records, validation persistence, approved harness binding with a `needs_grounding` mock plan, annotation export preview, manifest export/retrieval, and byte-range media reads.
+
+The actual `run.py` launcher was then started from a temporary merged layout outside the repository (copies of all four components plus a fixture source). It served the UI and `/api/episodes`, ran the real checker, completed a standalone mock harness run with `execution_allowed=false`, produced an export preview with no exposed path, and served a 206 media range. This is launcher-level integration evidence, not a claim that the four branches have been merged on `main`.
 
 ## Not implemented
 
