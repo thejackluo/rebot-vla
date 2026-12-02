@@ -21,7 +21,8 @@ EXPORT_SCHEMA_VERSION = "rebot.export/1"
 MANIFEST_SCHEMA_VERSION = "rebot.export-manifest/1"
 
 ANNOTATION_PURPOSES = ("annotation_only", "failure_analysis")
-FAILURE_EVIDENCE_KINDS = ("error_event", "finding_review", "validation_report")
+EVIDENCE_KINDS = ("validation_report", "harness_run")
+FAILURE_EVIDENCE_KINDS = ("error_event", "finding_review") + EVIDENCE_KINDS
 
 
 def _reason(code: str, message: str) -> dict:
@@ -81,6 +82,11 @@ def select_records(records: list[dict], purpose: str) -> tuple[list[dict], list[
                 excluded.append({**_ref(record), "reasons": reasons})
             else:
                 included.append(_ref(record))
+            continue
+        if kind in EVIDENCE_KINDS:
+            # Immutable validation reports and mock runs are linked evidence,
+            # never expert targets.
+            included.append(_ref(record))
             continue
         if purpose == "failure_analysis" and kind in FAILURE_EVIDENCE_KINDS:
             included.append(_ref(record))
@@ -263,6 +269,8 @@ def build_export(service, episode_key: str, purpose: str, *, write: bool) -> dic
     included, excluded = select_records(records, purpose)
 
     source_ref = copy.deepcopy(bundle.get("source") or {})
+    simulation = bundle.get("simulation")
+    simulation_ref = copy.deepcopy(simulation) if isinstance(simulation, dict) else None
     asset_refs = _asset_refs(service, bundle, included, records)
     limitations = _limitations(bundle, purpose)
     eligibility = _eligibility(purpose, included, excluded)
@@ -280,6 +288,27 @@ def build_export(service, episode_key: str, purpose: str, *, write: bool) -> dic
             json.dumps(excluded, sort_keys=True),
         )
         manifest_media_id = stable_id("manifest", export_id)
+        asset_refs_with_manifest = asset_refs + [
+            {
+                "media_id": manifest_media_id,
+                "role": "manifest",
+                "availability": "available",
+            }
+        ]
+        records_by_ref = {
+            (record["kind"], record["record_id"], record["revision"]): record
+            for record in records
+        }
+        archived_records = []
+        for ref in included:
+            archived = records_by_ref.get(
+                (ref["kind"], ref["record_id"], ref["revision"])
+            )
+            if archived is None:
+                archived = service.store.read_revision(
+                    episode_key, ref["kind"], ref["record_id"], ref["revision"]
+                )
+            archived_records.append(copy.deepcopy(archived))
         manifest = {
             "schema_version": MANIFEST_SCHEMA_VERSION,
             "export_id": export_id,
@@ -287,8 +316,10 @@ def build_export(service, episode_key: str, purpose: str, *, write: bool) -> dic
             "episode_key": episode_key,
             "included_records": included,
             "excluded_records": excluded,
+            "archived_records": archived_records,
             "source_ref": source_ref,
-            "asset_refs": asset_refs,
+            "simulation_ref": simulation_ref,
+            "asset_refs": asset_refs_with_manifest,
             "limitations": limitations,
             "eligibility": eligibility,
         }
@@ -300,13 +331,7 @@ def build_export(service, episode_key: str, purpose: str, *, write: bool) -> dic
             manifest_media_id, encoded, "application/json"
         )
         manifest_path = descriptor["path"]
-        asset_refs = asset_refs + [
-            {
-                "media_id": manifest_media_id,
-                "role": "manifest",
-                "availability": "available",
-            }
-        ]
+        asset_refs = asset_refs_with_manifest
 
     result = {
         "schema_version": EXPORT_SCHEMA_VERSION,
@@ -316,6 +341,7 @@ def build_export(service, episode_key: str, purpose: str, *, write: bool) -> dic
         "included_records": included,
         "excluded_records": excluded,
         "source_ref": source_ref,
+        "simulation_ref": simulation_ref,
         "asset_refs": asset_refs,
         "limitations": limitations,
         "eligibility": eligibility,
@@ -324,6 +350,61 @@ def build_export(service, episode_key: str, purpose: str, *, write: bool) -> dic
     }
     ensure_json_finite(result, "export.result")
     return result
+
+
+def reopen_export(service, export_id: str) -> dict:
+    """Reopen a registered export by ID, never by a browser-supplied path."""
+    from .records import is_urlsafe_id
+
+    if not is_urlsafe_id(export_id):
+        domain_error("invalid_record", "export_id must be a URL-safe identifier")
+    manifest = None
+    for descriptor in service.store.asset_descriptors():
+        content_type = str(descriptor.get("content_type") or "")
+        if content_type.split(";", 1)[0].strip().lower() != "application/json":
+            continue
+        try:
+            document = json.loads(Path(descriptor["path"]).read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if (
+            isinstance(document, dict)
+            and document.get("schema_version") == MANIFEST_SCHEMA_VERSION
+            and document.get("export_id") == export_id
+        ):
+            manifest = document
+            break
+    if manifest is None:
+        domain_error("not_found", "unknown export_id", {"export_id": export_id})
+    records = manifest.get("archived_records")
+    if not isinstance(records, list):
+        domain_error(
+            "invalid_record",
+            "export manifest does not contain archived record revisions",
+            {"export_id": export_id},
+        )
+    assets = []
+    for ref in manifest.get("asset_refs") or []:
+        if not isinstance(ref, dict):
+            continue
+        media_id = ref.get("media_id")
+        availability = (
+            service._asset_availability(media_id)
+            if isinstance(media_id, str)
+            else "unknown"
+        )
+        assets.append(
+            {
+                "media_id": media_id,
+                "role": ref.get("role"),
+                "availability": availability,
+            }
+        )
+    return {
+        "manifest": copy.deepcopy(manifest),
+        "records": copy.deepcopy(records),
+        "assets": assets,
+    }
 
 
 def load_manifest(service, manifest_media_id: str) -> dict:

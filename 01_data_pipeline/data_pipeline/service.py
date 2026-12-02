@@ -240,6 +240,11 @@ class PipelineService:
 
         return exports.build_export(self, episode_key, purpose, write=True)
 
+    def reopen_export(self, export_id: str) -> dict:
+        from . import exports
+
+        return exports.reopen_export(self, export_id)
+
     # -- internal composition helper -------------------------------------
     def describe_sources(self) -> list[dict]:
         """Startup-safe source summary without local filesystem paths."""

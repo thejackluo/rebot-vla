@@ -22,6 +22,7 @@ from ..records import (
 from .common import (
     base_episode,
     content_type_for,
+    nominal_rate,
     parse_profile,
     positive_number_or_none,
     resolve_root,
@@ -346,6 +347,9 @@ class CollectorCsvAdapter:
             "units": units,
             "semantics": semantics,
             "clock_id": str(clock_id),
+            "nominal_rate_hz": nominal_rate(
+                self.profile, metadata, stream_name, default=None
+            ),
             "population": self.registration["population"],
             "samples": samples,
         }

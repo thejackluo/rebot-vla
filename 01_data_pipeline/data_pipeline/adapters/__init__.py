@@ -14,11 +14,13 @@ def _load():
     from .collector_csv import CollectorCsvAdapter
     from .fixture import FixtureAdapter
     from .lerobot_v3 import LeRobotV3Adapter
+    from .simulation_export import SimulationExportAdapter
     from .video_only import VideoOnlyAdapter
 
     _ADAPTERS = {
         "lerobot": LeRobotV3Adapter,
         "collector_csv": CollectorCsvAdapter,
+        "simulation_export": SimulationExportAdapter,
         "video_only": VideoOnlyAdapter,
         "fixture": FixtureAdapter,
     }

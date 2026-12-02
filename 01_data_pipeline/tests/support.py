@@ -300,6 +300,223 @@ def make_collector_source(root: Path) -> Path:
     return root
 
 
+def make_demo_dataset(root: Path, episodes: int = 10) -> Path:
+    """Ten-episode dataset shaped like the pinned SO-101 profile."""
+    import pandas as pd
+
+    camera_features = ("observation.images.wrist", "observation.images.external")
+    joint_names = [
+        "shoulder_pan.pos",
+        "shoulder_lift.pos",
+        "elbow_flex.pos",
+        "wrist_flex.pos",
+        "wrist_roll.pos",
+        "gripper.pos",
+    ]
+    features = {
+        "observation.state": {"dtype": "float32", "shape": [6], "names": joint_names},
+        "action": {"dtype": "float32", "shape": [6], "names": joint_names},
+    }
+    for camera in camera_features:
+        features[camera] = {
+            "dtype": "video",
+            "shape": [480, 640, 3],
+            "names": ["height", "width", "channel"],
+        }
+    write_json(
+        root / "meta" / "info.json",
+        {
+            "codebase_version": "v3.0",
+            "fps": 30,
+            "robot_type": "so_follower",
+            "features": features,
+            "data_path": "data/chunk-{chunk_index:03d}/file-{file_index:03d}.parquet",
+            "video_path": "videos/{video_key}/chunk-{chunk_index:03d}/file-{file_index:03d}.mp4",
+        },
+    )
+    episode_rows = []
+    data_rows = []
+    for index in range(episodes):
+        row = {
+            "episode_index": index,
+            "length": 2,
+            "data/chunk_index": 0,
+            "data/file_index": 0,
+            "tasks": ["Pick up the vial and place it in the rack"],
+        }
+        for camera in camera_features:
+            row[f"videos/{camera}/chunk_index"] = 0
+            row[f"videos/{camera}/file_index"] = index
+            row[f"videos/{camera}/from_timestamp"] = index * 0.2
+            row[f"videos/{camera}/to_timestamp"] = (index + 1) * 0.2
+        episode_rows.append(row)
+        for frame in range(2):
+            data_rows.append(
+                {
+                    "episode_index": index,
+                    "frame_index": frame,
+                    "timestamp": index * 0.2 + frame * 0.1,
+                    "task_index": 0,
+                    "observation.state": [float(frame)] * 6,
+                    "action": [float(frame) + 0.5] * 6,
+                }
+            )
+    write_parquet(root / "meta" / "episodes" / "chunk-000" / "file-000.parquet", pd.DataFrame(episode_rows))
+    write_parquet(
+        root / "meta" / "tasks.parquet",
+        pd.DataFrame([{"task_index": 0, "task": "Pick up the vial and place it in the rack"}]),
+    )
+    write_parquet(root / "data" / "chunk-000" / "file-000.parquet", pd.DataFrame(data_rows))
+    for camera in camera_features:
+        folder = root / "videos" / camera / "chunk-000"
+        folder.mkdir(parents=True, exist_ok=True)
+        for index in range(episodes):
+            (folder / f"file-{index:03d}.mp4").write_bytes(f"demo-{camera}-{index}".encode("utf-8"))
+    return root
+
+
+def make_simulation_source(
+    root: Path,
+    *,
+    execution_kind: str = "simulator_run",
+    revision: str = "sim-v1",
+    episodes: int = 2,
+) -> Path:
+    """Direct rebot.simulation-export/1 fixture with two heterogeneous episodes."""
+    population = "simulation" if execution_kind == "simulator_run" else "synthetic_fixture"
+    manifest = {
+        "schema_version": "rebot.simulation-export/1",
+        "simulation_id": "simulation-adapter-fixture",
+        "revision": revision,
+        "execution_kind": execution_kind,
+        "engine": {"name": "test-fixture-generator", "version": "1"},
+        "model": {"robot_type": "fixture-arm", "asset_ref": None, "sha256": None},
+        "control": {
+            "method": "scripted_fixture",
+            "revision": "1",
+            "action_semantics": "commanded_position",
+        },
+        "clock": {"id": "simulation-time", "unit": "s", "reset_per_episode": True},
+        "episodes": [],
+    }
+    for index in range(episodes):
+        episode_id = f"episode-{index:03d}"
+        directory = root / "episodes" / episode_id
+        media = directory / "media" / "camera-0.mp4"
+        media.parent.mkdir(parents=True, exist_ok=True)
+        media.write_bytes(f"sim-video-{index}".encode("utf-8"))
+        media_id = f"camera-0-ep{index}"
+        bundle = {
+            "schema_version": "rebot.parallel/1",
+            "episode_key": f"producer-{index}",
+            "source": {
+                "source_id": "sim-fixture",
+                "revision": revision,
+                "kind": "simulation_export",
+                "population": population,
+                "permissions": "permitted",
+                "hashes": {},
+            },
+            "episode_index": index,
+            "duration_s": 0.2,
+            "fps": 30,
+            "task": {
+                "task_id": "task-sim",
+                "instruction_id": None,
+                "instruction_revision": None,
+                "text": "Move the block.",
+                "native_task_index": index,
+                "provenance": "simulation_fixture",
+            },
+            "outcome": "unknown",
+            "streams": {
+                "state": {
+                    "names": ["j0", "j1"],
+                    "units": ["deg", "deg"],
+                    "semantics": "measured_position",
+                    "clock_id": "simulation-time",
+                    "nominal_rate_hz": 100,
+                    "population": population,
+                    "samples": [
+                        {
+                            "sample_id": f"state-{index}-{frame}",
+                            "frame_index": frame,
+                            "t_s": frame * 0.01,
+                            "values": [float(frame)] * 2,
+                            "source_ref": {"file_id": "sim-data", "row": frame},
+                        }
+                        for frame in range(3)
+                    ],
+                },
+                "action": {
+                    "names": ["j0", "j1"],
+                    "units": ["deg", "deg"],
+                    "semantics": "commanded_position",
+                    "clock_id": "simulation-time",
+                    "nominal_rate_hz": 20,
+                    "population": population,
+                    "samples": [
+                        {
+                            "sample_id": f"action-{index}-{frame}",
+                            "frame_index": frame,
+                            "t_s": frame * 0.05,
+                            "values": [float(frame) + 0.5] * 2,
+                            "source_ref": {"file_id": "sim-data", "row": frame},
+                        }
+                        for frame in range(2)
+                    ],
+                },
+            },
+            "cameras": [
+                {
+                    "camera_id": "camera-0",
+                    "media_id": media_id,
+                    "segment_start_s": index * 0.2,
+                    "segment_end_s": (index + 1) * 0.2,
+                    "availability": "available",
+                    "mapping": "verified",
+                    "width": 64,
+                    "height": 48,
+                    "fps": 30,
+                    "has_audio": False,
+                }
+            ],
+            "capabilities": {"video": "available", "state": "available", "action": "available"},
+            "quality_events": [],
+        }
+        write_json(directory / "episode.json", {"episode_bundle": bundle})
+        write_json(
+            directory / "media-map.json",
+            {
+                "schema_version": "rebot.simulation-export/1",
+                "media": [
+                    {
+                        "media_id": media_id,
+                        "path": f"episodes/{episode_id}/media/camera-0.mp4",
+                        "content_type": "video/mp4",
+                    }
+                ],
+            },
+        )
+        manifest["episodes"].append(
+            {
+                "episode_id": episode_id,
+                "bundle_path": f"episodes/{episode_id}/episode.json",
+                "media_map_path": f"episodes/{episode_id}/media-map.json",
+                "seed": 7 + index,
+                "initial_state_ref": None,
+                "outcome_evidence": {
+                    "status": "success" if index == 0 else "unknown",
+                    "method": "predicate" if index == 0 else "unknown",
+                    "predicate_ref": "predicate:block-in-bowl" if index == 0 else None,
+                    "evidence_ref": "log:run" if index == 0 else None,
+                },
+            }
+        )
+    write_json(root / "simulation.json", manifest)
+    return root
+
+
 def make_video_only_source(root: Path) -> Path:
     write_json(
         root / "video.json",

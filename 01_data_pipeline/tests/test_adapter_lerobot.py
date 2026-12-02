@@ -85,6 +85,9 @@ class LeRobotAdapterTests(unittest.TestCase):
         # Media resolution returns the exact registered path for each episode.
         resolved = service.resolve_media(first_camera["media_id"])
         self.assertTrue(Path(resolved["path"]).name.endswith("file-000.mp4"))
+        for name in first["source"]["hashes"]:
+            self.assertNotIn("\\", name)
+            self.assertIn("/", name)
 
     def test_units_semantics_and_missing_streams_are_explicit(self):
         service = self._service(include_action=False, declare_action=False)
@@ -116,6 +119,29 @@ class LeRobotAdapterTests(unittest.TestCase):
         bundle = service.get_episode(service.list_episodes()[0]["episode_key"])
         self.assertIsNone(bundle["fps"])
         self.assertIsNotNone(bundle["duration_s"])
+
+    def test_tasks_parquet_can_declare_task_text_as_the_pandas_index(self):
+        import pandas as pd
+
+        service = self._service()
+        tasks_path = self.root / "meta" / "tasks.parquet"
+        frame = pd.DataFrame(
+            [
+                {"task": "pick vial", "task_index": 0},
+                {"task": "place vial", "task_index": 1},
+            ]
+        ).set_index("task")
+        frame.to_parquet(tasks_path)
+        self.assertEqual(
+            pd.read_parquet(tasks_path).columns.tolist(), ["task_index"]
+        )
+        reloaded = PipelineService(
+            self.workspace, [registration("lerobot", self.root, source_id="src-lerobot")]
+        )
+        by_task = self._by_task(reloaded)
+        self.assertIn("pick vial", by_task)
+        bundle = reloaded.get_episode(by_task["pick vial"]["episode_key"])
+        self.assertEqual(bundle["task"]["text"], "pick vial")
 
     def test_nonfinite_tokens_become_null_with_quality_events_and_hashes(self):
         service = self._service(nonfinite_action=True)

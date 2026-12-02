@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import math
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from ..records import (
 from .common import (
     base_episode,
     content_type_for,
+    nominal_rate,
     parse_profile,
     positive_number_or_none,
     read_json,
@@ -35,6 +37,9 @@ NON_FEATURE_COLUMNS = {"timestamp", "frame_index", "episode_index", "index", "ta
 
 class LeRobotV3Adapter:
     kind = "lerobot"
+
+    def _relative(self, path: Path) -> str:
+        return str(path.relative_to(self.root)).replace("\\", "/")
 
     def __init__(self, registration):
         self.registration = validate_registration(registration)
@@ -67,7 +72,7 @@ class LeRobotV3Adapter:
         self.features = features
         self.fps = positive_number_or_none(self.info.get("fps"))
 
-        self._hashes = {str(info_path.relative_to(self.root)): sha256_file(info_path)}
+        self._hashes = {self._relative(info_path): sha256_file(info_path)}
         self._media: dict[str, dict] = {}
         self._episode_meta = self._load_episode_metadata()
         self._tasks = self._load_tasks()
@@ -79,7 +84,7 @@ class LeRobotV3Adapter:
     def _load_episode_metadata(self) -> dict[int, dict]:
         meta: dict[int, dict] = {}
         for path in sorted(self.root.glob(EPISODE_METADATA_GLOB)):
-            self._hashes[str(path.relative_to(self.root))] = sha256_file(path)
+            self._hashes[self._relative(path)] = sha256_file(path)
             table = self._read_table(path)
             rows = table.to_pylist()
             for row in rows:
@@ -109,20 +114,23 @@ class LeRobotV3Adapter:
         path = self.root / "meta" / "tasks.parquet"
         if not path.is_file():
             return {}
-        self._hashes[str(path.relative_to(self.root))] = sha256_file(path)
-        frame = self._read_table(path).to_pandas()
+        self._hashes[self._relative(path)] = sha256_file(path)
+        # Read with pyarrow rather than pandas: real exports may declare the
+        # task text as the parquet pandas index, which pandas hides from
+        # ``columns``.  ``to_pylist`` keeps both ``task_index`` and ``task``.
+        rows = self._read_table(path).to_pylist()
         tasks: dict[int, str] = {}
-        if "task" not in frame.columns:
-            domain_error("invalid_record", "meta/tasks.parquet is missing a task column")
-        for label, row in frame.iterrows():
-            index = row.get("task_index")
+        for label, row in enumerate(rows):
+            if not isinstance(row, dict):
+                continue
+            index = row.get("task_index", label)
             if index is None:
                 index = label
             try:
                 index = int(index)
             except (TypeError, ValueError):
                 continue
-            text = row["task"]
+            text = row.get("task")
             if isinstance(text, str):
                 tasks[index] = text
         return tasks
@@ -421,6 +429,9 @@ class LeRobotV3Adapter:
             "units": self._units(feature, names),
             "semantics": self._semantics(feature),
             "clock_id": self.profile.get("clock_id") or f"{self.registration['source_id']}:native",
+            "nominal_rate_hz": nominal_rate(
+                self.profile, None, stream_name, default=self.fps
+            ),
             "population": self.registration["population"],
             "samples": samples,
         }
@@ -611,4 +622,7 @@ class LeRobotV3Adapter:
         bundle["cameras"] = cameras
         bundle["capabilities"] = capabilities
         bundle["quality_events"] = quality
+        simulation = self.profile.get("simulation")
+        if isinstance(simulation, dict):
+            bundle["simulation"] = copy.deepcopy(simulation)
         return validate_episode_bundle(bundle)

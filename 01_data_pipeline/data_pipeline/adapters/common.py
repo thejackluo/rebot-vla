@@ -218,3 +218,29 @@ def unknown_task():
         "native_task_index": None,
         "provenance": None,
     }
+
+
+def nominal_rate(profile: dict, metadata: dict | None, stream_name: str, *, default=None):
+    """Resolve a declared per-stream nominal rate without inventing one."""
+    for container in (
+        (profile or {}).get("rates_hz"),
+        (metadata or {}).get("rates_hz"),
+    ):
+        if not isinstance(container, dict) or stream_name not in container:
+            continue
+        value = container[stream_name]
+        if value is None:
+            return None
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(float(value))
+            or float(value) <= 0
+        ):
+            domain_error(
+                "invalid_record",
+                "nominal_rate_hz must be a positive finite number or null",
+                {"stream": stream_name, "nominal_rate_hz": repr(value)},
+            )
+        return float(value)
+    return default
