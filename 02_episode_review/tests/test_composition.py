@@ -277,6 +277,24 @@ class CompositionTestCase(unittest.TestCase):
         with self.assertRaises(SystemExit):
             run.parse_args(["--sources", "s.json", "--workspace", "w", "--port", "0"])
 
+    def test_main_reports_app_construction_failure_without_traceback(self) -> None:
+        path = self._write_sources([self._source_entry()])
+        stderr = io.StringIO()
+        with mock.patch.object(run, "compose", return_value=(object(), None, None)), mock.patch(
+            "episode_review.create_app", side_effect=RuntimeError("boom")
+        ), contextlib.redirect_stderr(stderr):
+            code = run.main(
+                [
+                    "--sources",
+                    str(path),
+                    "--workspace",
+                    str(self.tempdir / "workspace"),
+                ]
+            )
+        self.assertEqual(code, 2)
+        self.assertIn("episode-review startup error", stderr.getvalue())
+        self.assertIn("boom", stderr.getvalue())
+
     def test_main_reports_missing_pipeline_without_traceback(self) -> None:
         path = self._write_sources([self._source_entry()])
         stderr = io.StringIO()

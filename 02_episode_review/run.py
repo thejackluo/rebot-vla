@@ -202,11 +202,15 @@ def main(argv: list[str] | None = None) -> int:
         print(f"episode-review startup error: {exc}", file=sys.stderr)
         return 2
 
-    from episode_review import create_app
+    try:
+        from episode_review import create_app
 
-    app = create_app(pipeline, validator=validator, harness=harness)
+        app = create_app(pipeline, validator=validator, harness=harness)
 
-    import uvicorn
+        import uvicorn
+    except Exception as exc:  # noqa: BLE001 - startup must fail clearly
+        print(f"episode-review startup error: {exc}", file=sys.stderr)
+        return 2
 
     uvicorn.run(app, host=args.host, port=args.port, log_level="info")
     return 0
