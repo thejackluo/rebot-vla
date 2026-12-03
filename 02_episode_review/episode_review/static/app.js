@@ -1106,7 +1106,6 @@
     revokeBlobUrl(state.audio.url);
     state.audio.previous = null;
     Object.assign(state.audio, previous);
-    if (state.label) state.label.dirty = true;
     updateAudioUi();
     if (state.label) renderLabelState();
     return true;
