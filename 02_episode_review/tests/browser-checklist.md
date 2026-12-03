@@ -11,6 +11,8 @@ pipeline/checker/harness siblings. Record browser/OS versions and results in
 - [ ] Select an episode that fails to load, then rapidly select another; confirm
       stale responses cannot replace the final selection and a failed load does
       not redirect edits to a different episode.
+- [ ] Switch between episodes and verify instruction, label, audio, finding,
+      and error forms reset; no previous-episode values remain in the editor.
 - [ ] Play, pause, and seek at the start, middle, and final playable instant of
       a camera segment. Playback must stop at the exclusive segment end and at
       the episode duration if that is earlier.

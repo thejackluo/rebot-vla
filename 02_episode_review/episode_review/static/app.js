@@ -237,6 +237,7 @@
       state.instruction = buildInstructionDraft(bundle, records);
       state.label = emptyLabelDraft();
       resetAudio();
+      newLabel();
       resetErrorForm();
       clearConflict();
       renderEpisodeList();
