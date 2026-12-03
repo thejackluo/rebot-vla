@@ -280,6 +280,65 @@
     return { recordId: null, revision: 0, saved: null, dirty: false, author: "local-reviewer" };
   }
 
+  function currentLabelContent() {
+    const kind = $("label-kind").value;
+    const start = num($("label-start").value);
+    const end = num($("label-end").value);
+    const task = state.bundle?.task || {};
+    const saved = state.label?.saved || {};
+    return {
+      annotation_kind: kind,
+      interval: start !== null && end !== null ? { start_s: start, end_s: end } : null,
+      text: $("label-text").value.trim(),
+      phase: kind === "action_segment" ? $("label-phase").value || null : null,
+      meaning: $("label-meaning").value || null,
+      outcome: $("label-outcome").value || "unknown",
+      task_id: saved.task_id ?? task.task_id ?? null,
+      instruction_id: saved.instruction_id ?? task.instruction_id ?? null,
+      instruction_revision:
+        saved.instruction_revision ??
+        state.instruction?.instructionRevision ??
+        task.instruction_revision ??
+        null,
+      audio_ref: state.audio.mediaId || null,
+      capture_context: saved.capture_context || "post_hoc",
+      plan_step_ref: saved.plan_step_ref ?? null,
+    };
+  }
+
+  function hasLabelChanges() {
+    const label = state.label;
+    if (!label) return false;
+    if (!label.saved) return Boolean(label.dirty || state.audio.blob);
+    if (state.audio.blob) return true;
+    const current = currentLabelContent();
+    const saved = label.saved;
+    const same = (left, right) => (left ?? null) === (right ?? null);
+    if (current.annotation_kind !== saved.annotation_kind) return true;
+    if (current.text !== String(saved.text || "").trim()) return true;
+    const currentInterval = current.interval;
+    const savedInterval = saved.interval || null;
+    if ((currentInterval === null) !== (savedInterval === null)) return true;
+    if (
+      currentInterval &&
+      savedInterval &&
+      (!same(currentInterval.start_s, savedInterval.start_s) ||
+        !same(currentInterval.end_s, savedInterval.end_s))
+    ) {
+      return true;
+    }
+    for (const field of (
+      "phase meaning outcome task_id instruction_id instruction_revision audio_ref capture_context plan_step_ref".split(" ")
+    )) {
+      if (!same(current[field], saved[field])) return true;
+    }
+    return false;
+  }
+
+  function labelHasUnsaved() {
+    return Boolean(state.label && hasLabelChanges());
+  }
+
   // ---------------------------------------------------------------- rendering
   function renderAll() {
     renderMeta();
@@ -565,7 +624,7 @@
         `Saved revision ${label.revision} · ${payload.review_state}${payload.reviewer ? ` by ${payload.reviewer}` : ""} · ${payload.annotation_kind} · ${payload.meaning || "meaning unknown"} · ${payload.outcome || "unknown"}.`,
       );
     }
-    if (label.dirty) parts.push("Draft differs; the next save invalidates approval. Approve only after an unchanged save.");
+    if (hasLabelChanges()) parts.push("Draft differs; the next save invalidates approval. Approve only after an unchanged save.");
     if (state.audio.dirty) parts.push("A new voice clip will be uploaded before the label record is saved.");
     $("label-state").textContent = parts.join(" ");
     renderDirtyUi();
@@ -747,17 +806,17 @@
     }
     const label = state.label;
     if (label) {
-      const approvedUnchanged = label.saved?.review_state === "approved" && !label.dirty;
-      $("save-label").disabled =
-        recording || (Boolean(label.saved) && !label.dirty && !state.audio.dirty);
-      $("approve-label").disabled = recording || !label.saved || label.dirty || approvedUnchanged;
+      const labelChanged = hasLabelChanges();
+      const approvedUnchanged = label.saved?.review_state === "approved" && !labelChanged;
+      $("save-label").disabled = recording || (Boolean(label.saved) && !labelChanged);
+      $("approve-label").disabled = recording || !label.saved || labelChanged || approvedUnchanged;
     }
   }
 
   function hasUnsaved() {
     return Boolean(
       state.instruction?.dirty ||
-        state.label?.dirty ||
+        labelHasUnsaved() ||
         state.audio.dirty ||
         state.errorDirty ||
         state.findingDirty ||
@@ -1477,7 +1536,7 @@
   function newLabel() {
     const recording = Boolean(state.audio.recorder && state.audio.recorder.state === "recording");
     if (
-      (state.label?.dirty || recording) &&
+      (labelHasUnsaved() || recording) &&
       !window.confirm(recording ? "Discard the active recording and current draft?" : "Discard the current timed-label draft?")
     ) {
       return;
@@ -1508,7 +1567,7 @@
     const recording = Boolean(state.audio.recorder && state.audio.recorder.state === "recording");
     if (
       !force &&
-      (state.label?.dirty || recording) &&
+      (labelHasUnsaved() || recording) &&
       !window.confirm(recording ? "Discard the active recording and current draft?" : "Discard the current timed-label draft?")
     ) {
       return;
@@ -1574,7 +1633,7 @@
       setMessage("Stop or discard the active recording before saving the label.", "warn");
       return false;
     }
-    if (!approve && label.saved && !label.dirty && !state.audio.dirty) {
+    if (!approve && label.saved && !hasLabelChanges()) {
       setMessage("No label changes to save.", "warn");
       return false;
     }
@@ -1592,7 +1651,7 @@
       setMessage("A nonempty reviewer is required to approve.", "error");
       return false;
     }
-    if (approve && label.dirty) {
+    if (approve && hasLabelChanges()) {
       setMessage("Save the changed label first, then approve the unchanged revision in a separate save.", "warn");
       return false;
     }
@@ -1619,23 +1678,23 @@
       }
     }
 
-    const task = state.bundle.task || {};
+    const content = currentLabelContent();
     const payload = {
-      annotation_kind: kind,
-      interval: { start_s: start, end_s: end },
-      text,
-      phase: kind === "action_segment" ? $("label-phase").value || null : null,
-      meaning: $("label-meaning").value || null,
-      outcome: $("label-outcome").value || "unknown",
-      task_id: task.task_id ?? null,
-      instruction_id: task.instruction_id ?? null,
-      instruction_revision: state.instruction?.instructionRevision ?? task.instruction_revision ?? null,
+      annotation_kind: content.annotation_kind,
+      interval: content.interval,
+      text: content.text,
+      phase: content.phase,
+      meaning: content.meaning,
+      outcome: content.outcome,
+      task_id: content.task_id,
+      instruction_id: content.instruction_id,
+      instruction_revision: content.instruction_revision,
       audio_ref: audioRef,
-      capture_context: "post_hoc",
+      capture_context: content.capture_context,
       review_state: approve ? "approved" : "unreviewed",
       author: label.author || "local-reviewer",
       reviewer: approve ? reviewer : null,
-      plan_step_ref: null,
+      plan_step_ref: content.plan_step_ref,
     };
     if (!label.recordId) label.recordId = nowId(`ann-${kind}`);
     const recordId = label.recordId;
@@ -1867,17 +1926,9 @@
     const generation = state.loadGeneration;
     const key = state.episodeKey;
     $("validation-status").textContent = "Running injected validation checker…";
+    let report;
     try {
-      const report = await API.post(episodePathFor(key, "/validate"), { config });
-      if (generation !== state.loadGeneration || key !== state.episodeKey) return;
-      const records = await API.get(episodePathFor(key, "/records"));
-      if (generation !== state.loadGeneration || key !== state.episodeKey) return;
-      state.validation = report;
-      state.records = records;
-      state.selectedFinding = null;
-      state.findingDirty = false;
-      renderValidation();
-      setMessage(`Validation report ${state.validation.run_id} saved as immutable evidence.`, "good");
+      report = await API.post(episodePathFor(key, "/validate"), { config });
     } catch (error) {
       if (generation !== state.loadGeneration || key !== state.episodeKey) return;
       if (error.status === 503) {
@@ -1885,6 +1936,26 @@
       } else {
         $("validation-status").textContent = `Validation failed (${error.status || "network"}): ${error.message}`;
       }
+      return;
+    }
+    if (generation !== state.loadGeneration || key !== state.episodeKey) return;
+    state.validation = report;
+    state.selectedFinding = null;
+    state.findingDirty = false;
+    renderValidation();
+    setMessage(`Validation report ${state.validation.run_id} saved as immutable evidence.`, "good");
+    try {
+      const records = await API.get(episodePathFor(key, "/records"));
+      if (generation !== state.loadGeneration || key !== state.episodeKey) return;
+      state.records = records;
+      renderValidation();
+    } catch (error) {
+      if (generation !== state.loadGeneration || key !== state.episodeKey) return;
+      setMessage(
+        `Validation report ${report.run_id} was saved, but refreshing the record list failed: ${error.message}.`,
+        "warn",
+        0,
+      );
     }
   }
 
@@ -2059,15 +2130,9 @@
       instruction_ref: instructionRef,
     };
     $("harness-status").textContent = "Submitting mock harness request…";
+    let run;
     try {
-      const run = await API.post(episodePathFor(key, "/harness"), request);
-      if (generation !== state.loadGeneration || key !== state.episodeKey) return;
-      const records = await API.get(episodePathFor(key, "/records"));
-      if (generation !== state.loadGeneration || key !== state.episodeKey) return;
-      state.lastHarness = run;
-      state.records = records;
-      renderHarnessResult(run);
-      $("harness-status").textContent = `Mock run ${run.run_id} saved as immutable evidence. Mode mock; execution is not allowed.`;
+      run = await API.post(episodePathFor(key, "/harness"), request);
     } catch (error) {
       if (generation !== state.loadGeneration || key !== state.episodeKey) return;
       if (error.status === 503) {
@@ -2075,6 +2140,23 @@
       } else {
         $("harness-status").textContent = `Harness request failed (${error.status || "network"}): ${error.message}`;
       }
+      return;
+    }
+    if (generation !== state.loadGeneration || key !== state.episodeKey) return;
+    state.lastHarness = run;
+    renderHarnessResult(run);
+    $("harness-status").textContent = `Mock run ${run.run_id} saved as immutable evidence. Mode mock; execution is not allowed.`;
+    try {
+      const records = await API.get(episodePathFor(key, "/records"));
+      if (generation !== state.loadGeneration || key !== state.episodeKey) return;
+      state.records = records;
+    } catch (error) {
+      if (generation !== state.loadGeneration || key !== state.episodeKey) return;
+      setMessage(
+        `Mock run ${run.run_id} was saved, but refreshing the record list failed: ${error.message}.`,
+        "warn",
+        0,
+      );
     }
   }
 
@@ -2105,7 +2187,7 @@
       $("nav-status").textContent = "Instruction draft could not be saved. Resolve the error before leaving.";
       return false;
     }
-    if (state.label?.dirty && !(await saveLabel(false))) {
+    if (labelHasUnsaved() && !(await saveLabel(false))) {
       $("nav-status").textContent = "Timed-label draft could not be saved. Resolve the error before leaving.";
       return false;
     }

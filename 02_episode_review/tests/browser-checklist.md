@@ -31,6 +31,8 @@ pipeline/checker/harness siblings. Record browser/OS versions and results in
       retained and approval is visible.
 - [ ] Click Save draft with no changes; it must be disabled/refused and must
       not create an unreviewed revision or revoke approval.
+- [ ] Edit a label field, revert it to the exact saved value, and start/discard
+      a new recording; verify Save stays disabled and the old approval remains.
 - [ ] Edit approved text and verify the resulting revision is unreviewed.
 - [ ] Save and reload multiple timed phase/narration/note annotations; verify
       intervals remain within `[0, duration_s]` and unknown outcomes stay
@@ -74,6 +76,8 @@ pipeline/checker/harness siblings. Record browser/OS versions and results in
       immutable evidence is visible, mode is `mock`, and execution is disabled.
 - [ ] Start validation, harness, or export and switch episodes before it
       returns; verify the result cannot appear under the new episode.
+- [ ] Simulate a record-list refresh failure after a successful validation or
+      harness run; verify the saved result is still displayed with a warning.
 - [ ] Without checker/harness composed, confirm the corresponding action
       returns a clear 503 while episode review remains usable.
 
