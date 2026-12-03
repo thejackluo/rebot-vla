@@ -26,5 +26,10 @@ dependencies:
   - pip
   - pip:
       - opencv-python-headless>=4.10,<5   # optional: synthetic .mp4 fixtures
+      - fastapi>=0.115,<0.116             # Milestone 2 local review API
+      - uvicorn>=0.34,<0.35               # Milestone 2 local launcher
+      - httpx>=0.28,<0.29                 # FastAPI TestClient dependency
+      - python-multipart>=0.0.20,<0.1     # audio uploads
+      - huggingface_hub>=0.28             # optional: prepare-demo --download
   # Optional system dependency for the video sync check (provides ffprobe):
   # - ffmpeg
