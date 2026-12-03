@@ -319,6 +319,8 @@ def create_app(
     app.state.validator = validator
     app.state.harness = harness
 
+    app.add_middleware(_AudioBodyLimitMiddleware)
+
     @app.middleware("http")
     async def loopback_write_guard(request: Request, call_next: Callable[[Request], Awaitable[Any]]):
         if request.method not in {"GET", "HEAD", "OPTIONS"}:
@@ -515,5 +517,4 @@ def create_app(
         return FileResponse(STATIC_DIR / "index.html", media_type="text/html")
 
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
-    app.add_middleware(_AudioBodyLimitMiddleware)
     return app
