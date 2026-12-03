@@ -13,6 +13,8 @@ pipeline/checker/harness siblings. Record browser/OS versions and results in
       not redirect edits to a different episode.
 - [ ] Switch between episodes and verify instruction, label, audio, finding,
       and error forms reset; no previous-episode values remain in the editor.
+- [ ] Switch episodes after an export/harness result and verify the old result
+      panels are cleared.
 - [ ] Play, pause, and seek at the start, middle, and final playable instant of
       a camera segment. Playback must stop at the exclusive segment end and at
       the episode duration if that is earlier.

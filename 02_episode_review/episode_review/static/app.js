@@ -348,7 +348,11 @@
     renderLabels();
     renderErrors();
     renderValidation();
+    renderExportResult(state.lastExport, Boolean(state.lastExport?.export_id));
     renderHarnessOptions();
+    renderHarnessResult(state.lastHarness);
+    $("export-status").textContent = "No export preview or export in this session.";
+    $("harness-status").textContent = "No mock harness run in this session.";
     renderDirtyUi();
     drawTraces();
     updateTransport();
