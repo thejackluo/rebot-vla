@@ -58,9 +58,9 @@ node --check 02_episode_review/episode_review/static/app.js
 python -m compileall -q 02_episode_review/episode_review 02_episode_review/run.py 02_episode_review/run_tests.py
 ```
 
-Actual result: **25 tests passed**, 0 failures, 0 errors, 0 skipped; JavaScript syntax and Python compilation checks passed.
+Actual result: **26 tests passed**, 0 failures, 0 errors, 0 skipped; JavaScript syntax and Python compilation checks passed.
 
-Coverage includes route shapes, stale revisions, interval validation, audio upload limits, range/media reads, exact Host/Origin guards, traversal, immutable evidence, unavailable validator/harness, sanitized unexpected errors, composition root behavior, source wrappers, static UI assets, refusal to compose a module from the wrong worktree, clear startup failure for app construction, and a composed launcher + app smoke request.
+Coverage includes route shapes, stale revisions, interval validation, audio upload limits (including a chunked request with no usable Content-Length), range/media reads, exact Host/Origin guards, traversal, immutable evidence creation/update blocking, unavailable validator/harness, sanitized unexpected errors, composition root behavior, source wrappers, static UI assets, refusal to compose a module from the wrong worktree, clear startup failure for app construction, and a composed launcher + app smoke request.
 
 ## Browser/device status
 

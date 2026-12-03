@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import copy
 import unittest
 from unittest import mock
@@ -220,6 +221,41 @@ class ApiTestCase(unittest.TestCase):
                 "payload_too_large",
             )
         self.assertEqual(self.pipeline.audio_writes, [])
+
+    def test_chunked_audio_body_is_bounded_before_parsing(self) -> None:
+        messages = [
+            {"type": "http.request", "body": b"abc", "more_body": True},
+            {"type": "http.request", "body": b"de", "more_body": False},
+        ]
+
+        async def receive():
+            return messages.pop(0)
+
+        async def app(_scope, _receive, _send):
+            raise AssertionError("oversized body reached the application")
+
+        async def scenario():
+            sent = []
+
+            async def send(message):
+                sent.append(message)
+
+            middleware = app_module._AudioBodyLimitMiddleware(app)
+            scope = {
+                "type": "http",
+                "method": "POST",
+                "path": f"/api/episodes/{self.key}/audio",
+                "headers": [],
+            }
+            with mock.patch.object(app_module, "MAX_AUDIO_BYTES", 4), mock.patch.object(
+                app_module, "MAX_MULTIPART_OVERHEAD", 0
+            ):
+                await middleware(scope, receive, send)
+            return sent
+
+        sent = asyncio.run(scenario())
+        self.assertEqual(sent[0]["type"], "http.response.start")
+        self.assertEqual(sent[0]["status"], 413)
 
     def test_validation_persists_immutable_report(self) -> None:
         config = copy.deepcopy(self.fixture["validation_config"])

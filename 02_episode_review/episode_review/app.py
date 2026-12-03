@@ -228,6 +228,83 @@ def _media_id_is_safe(media_id: str) -> bool:
     return True
 
 
+class _AudioBodyLimitMiddleware:
+    """Bound audio request bodies before multipart parsing can spool them."""
+
+    def __init__(self, app: Any):
+        self.app = app
+
+    async def _reject(self, scope: dict[str, Any], receive: Any, send: Any, code: str, message: str) -> None:
+        details = {"limit_bytes": MAX_AUDIO_BYTES} if code == "payload_too_large" else {}
+        response = JSONResponse(
+            jsonable_encoder(_error_body(code, message, details)),
+            status_code=413 if code == "payload_too_large" else 422,
+        )
+        await response(scope, receive, send)
+
+    async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+        if not (
+            scope.get("type") == "http"
+            and scope.get("method") == "POST"
+            and str(scope.get("path", "")).endswith("/audio")
+        ):
+            await self.app(scope, receive, send)
+            return
+
+        limit = MAX_AUDIO_BYTES + MAX_MULTIPART_OVERHEAD
+        for raw_name, raw_value in scope.get("headers", []):
+            if raw_name.lower() == b"content-length":
+                try:
+                    declared_length = int(raw_value.decode("ascii"))
+                except (UnicodeDecodeError, ValueError):
+                    await self._reject(
+                        scope, receive, send, "invalid_request", "Content-Length must be an integer."
+                    )
+                    return
+                if declared_length > limit:
+                    await self._reject(
+                        scope,
+                        receive,
+                        send,
+                        "payload_too_large",
+                        "Audio upload exceeds the 25 MiB limit.",
+                    )
+                    return
+
+        chunks: list[bytes] = []
+        total = 0
+        while True:
+            message = await receive()
+            if message.get("type") != "http.request":
+                return
+            body = message.get("body", b"")
+            total += len(body)
+            if total > limit:
+                await self._reject(
+                    scope,
+                    receive,
+                    send,
+                    "payload_too_large",
+                    "Audio upload exceeds the 25 MiB limit.",
+                )
+                return
+            chunks.append(body)
+            if not message.get("more_body", False):
+                break
+
+        body = b"".join(chunks)
+        replayed = False
+
+        async def replay_receive() -> dict[str, Any]:
+            nonlocal replayed
+            if not replayed:
+                replayed = True
+                return {"type": "http.request", "body": body, "more_body": False}
+            return {"type": "http.disconnect"}
+
+        await self.app(scope, replay_receive, send)
+
+
 def create_app(
     pipeline: Any,
     validator: Callable[[dict, dict | None], dict] | None = None,
@@ -250,25 +327,6 @@ def create_app(
             except ApiError as exc:
                 return _json_response(exc.code, exc.message, exc.details, exc.status_code)
 
-        if request.method == "POST" and request.url.path.endswith("/audio"):
-            length_header = request.headers.get("content-length")
-            if length_header is not None:
-                try:
-                    declared_length = int(length_header)
-                except ValueError:
-                    return _json_response(
-                        "invalid_request",
-                        "Content-Length must be an integer.",
-                        {"field": "content-length"},
-                        422,
-                    )
-                if declared_length > MAX_AUDIO_BYTES + MAX_MULTIPART_OVERHEAD:
-                    return _json_response(
-                        "payload_too_large",
-                        "Audio upload exceeds the 25 MiB limit.",
-                        {"limit_bytes": MAX_AUDIO_BYTES},
-                        413,
-                    )
         return await call_next(request)
 
     @app.exception_handler(ApiError)
@@ -457,4 +515,4 @@ def create_app(
         return FileResponse(STATIC_DIR / "index.html", media_type="text/html")
 
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
-    return app
+    return _AudioBodyLimitMiddleware(app)
