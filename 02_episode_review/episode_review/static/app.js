@@ -1475,7 +1475,13 @@
   }
 
   function newLabel() {
-    if (state.label?.dirty && !window.confirm("Discard the current timed-label draft?")) return;
+    const recording = Boolean(state.audio.recorder && state.audio.recorder.state === "recording");
+    if (
+      (state.label?.dirty || recording) &&
+      !window.confirm(recording ? "Discard the active recording and current draft?" : "Discard the current timed-label draft?")
+    ) {
+      return;
+    }
     state.label = emptyLabelDraft();
     $("label-kind").value = "action_segment";
     $("label-phase").value = "";
@@ -1499,7 +1505,14 @@
   }
 
   function loadLabel(recordId, force = false) {
-    if (!force && state.label?.dirty && !window.confirm("Discard the current timed-label draft?")) return;
+    const recording = Boolean(state.audio.recorder && state.audio.recorder.state === "recording");
+    if (
+      !force &&
+      (state.label?.dirty || recording) &&
+      !window.confirm(recording ? "Discard the active recording and current draft?" : "Discard the current timed-label draft?")
+    ) {
+      return;
+    }
     const record = state.records.find((item) => item.record_id === recordId && item.kind === "annotation");
     if (!record) return;
     const payload = record.payload || {};
