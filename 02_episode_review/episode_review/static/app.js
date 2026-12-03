@@ -738,11 +738,12 @@
     const recording = Boolean(state.audio.recorder && state.audio.recorder.state === "recording");
     const instruction = state.instruction;
     if (instruction) {
+      const currentText = $("instruction-text").value.trim();
       const approvedUnchanged =
-        instruction.savedPayload?.review_state === "approved" && instruction.draftText === instruction.savedText;
-      $("save-instruction").disabled = instruction.revision > 0 && !instruction.dirty;
+        instruction.savedPayload?.review_state === "approved" && currentText === instruction.savedText;
+      $("save-instruction").disabled = instruction.revision > 0 && currentText === instruction.savedText;
       $("approve-instruction").disabled =
-        instruction.dirty || instruction.revision === 0 || approvedUnchanged;
+        instruction.revision === 0 || currentText !== instruction.savedText || approvedUnchanged;
     }
     const label = state.label;
     if (label) {
@@ -1420,7 +1421,7 @@
       setMessage("A nonempty reviewer is required to approve.", "error");
       return false;
     }
-    if (!approve && draft.revision > 0 && text === draft.savedText && !draft.dirty) {
+    if (!approve && draft.revision > 0 && text === draft.savedText) {
       setMessage("No instruction changes to save.", "warn");
       return false;
     }
