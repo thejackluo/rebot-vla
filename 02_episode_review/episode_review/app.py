@@ -26,6 +26,7 @@ LOGGER = logging.getLogger("episode_review")
 
 SCHEMA_VERSION = "rebot.parallel/1"
 MAX_AUDIO_BYTES = 25 * 1024 * 1024
+MAX_MULTIPART_OVERHEAD = 1024 * 1024
 ALLOWED_AUDIO_TYPES = {
     "audio/webm",
     "audio/ogg",
@@ -39,6 +40,7 @@ RECORD_KINDS = {
     "validation_report",
     "harness_run",
 }
+IMMUTABLE_EVIDENCE_KINDS = {"validation_report", "harness_run"}
 LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -247,6 +249,26 @@ def create_app(
                 _check_write_origin(request)
             except ApiError as exc:
                 return _json_response(exc.code, exc.message, exc.details, exc.status_code)
+
+        if request.method == "POST" and request.url.path.endswith("/audio"):
+            length_header = request.headers.get("content-length")
+            if length_header is not None:
+                try:
+                    declared_length = int(length_header)
+                except ValueError:
+                    return _json_response(
+                        "invalid_request",
+                        "Content-Length must be an integer.",
+                        {"field": "content-length"},
+                        422,
+                    )
+                if declared_length > MAX_AUDIO_BYTES + MAX_MULTIPART_OVERHEAD:
+                    return _json_response(
+                        "payload_too_large",
+                        "Audio upload exceeds the 25 MiB limit.",
+                        {"limit_bytes": MAX_AUDIO_BYTES},
+                        413,
+                    )
         return await call_next(request)
 
     @app.exception_handler(ApiError)
@@ -296,6 +318,12 @@ def create_app(
     async def put_record(episode_key: str, kind: str, record_id: str, request: Request):
         if kind not in RECORD_KINDS:
             raise ApiError("invalid_record", f"Unsupported record kind '{kind}'.", {"kind": kind})
+        if kind in IMMUTABLE_EVIDENCE_KINDS:
+            raise ApiError(
+                "invalid_record",
+                "Validation reports and harness runs are immutable evidence; use their dedicated endpoints.",
+                {"kind": kind},
+            )
         if (
             not record_id
             or record_id in {".", ".."}

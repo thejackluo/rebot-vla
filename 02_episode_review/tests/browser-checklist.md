@@ -29,6 +29,8 @@ pipeline/checker/harness siblings. Record browser/OS versions and results in
 - [ ] Save an instruction draft, reload it, and verify exact text/revision.
 - [ ] Approve only after a separate unchanged save; verify the reviewer is
       retained and approval is visible.
+- [ ] Click Save draft with no changes; it must be disabled/refused and must
+      not create an unreviewed revision or revoke approval.
 - [ ] Edit approved text and verify the resulting revision is unreviewed.
 - [ ] Save and reload multiple timed phase/narration/note annotations; verify
       intervals remain within `[0, duration_s]` and unknown outcomes stay
@@ -53,6 +55,12 @@ pipeline/checker/harness siblings. Record browser/OS versions and results in
 - [ ] Deny permission, interrupt capture, or simulate a recorder error; text
       labeling remains usable and no false saved/approved audio reference is
       shown.
+- [ ] With an existing linked clip, start a new recording and deny permission
+      or force a recorder failure; verify the old clip and its `audio_ref`
+      remain intact.
+- [ ] While recording, verify Save/approve and “Save all drafts” are refused
+      with a clear stop/discard message; discarding the new capture restores the
+      previous clip.
 - [ ] Fail an audio upload; verify the text/draft and clip remain available
       for retry or discard without a saved approval claim.
 
@@ -64,6 +72,8 @@ pipeline/checker/harness siblings. Record browser/OS versions and results in
       local filesystem path is exposed to the browser.
 - [ ] With checker/harness composed, run validation and a mock request; verify
       immutable evidence is visible, mode is `mock`, and execution is disabled.
+- [ ] Start validation, harness, or export and switch episodes before it
+      returns; verify the result cannot appear under the new episode.
 - [ ] Without checker/harness composed, confirm the corresponding action
       returns a clear 503 while episode review remains usable.
 

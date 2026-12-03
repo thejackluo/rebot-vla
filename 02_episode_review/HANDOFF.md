@@ -25,11 +25,15 @@ The launcher keeps loopback binding, loads sibling pipeline/validator/harness im
 - Loopback Host/Origin protection for writes; the Origin must match the request loopback host, scheme, and port.
 - Registered-media reads with Range support and traversal rejection.
 - Audio upload limits and MIME allowlist.
-- Revision-aware record saves and 409 conflict handling.
+- Revision-aware record saves and 409 conflict handling; the generic record route refuses `validation_report` and `harness_run`, which are created only by their dedicated immutable endpoints.
 - Immutable validation/harness record persistence through pipeline interfaces.
+- Audio uploads are preflighted against the declared body size, then bounded to 25 MiB and the MIME allowlist.
 - Vanilla HTML/CSS/JS workbench with episode/camera navigation, named trace canvas, labels, audio lifecycle, finding review, error events, export preview, and mock-harness panel.
 - Playback is bounded to valid declared segment/episode bounds, and native video controls are omitted so seeking cannot bypass the bound. Invalid/missing bounds disable playback.
-- Episode loads are generation-guarded so stale responses cannot replace a newer selection; capture sessions are invalidated on navigation/discard.
+- Episode loads and validation/harness/export/record responses are generation-guarded so stale async results cannot replace a newer selection.
+- Starting a replacement recording snapshots the existing linked clip and restores it on permission denial, recorder failure, no captured data, or discard; saving is blocked while capture is active.
+- No-op draft saves are disabled/refused so clicking Save cannot silently revoke an unchanged approval.
+- Capture sessions are invalidated on navigation/discard, and media tracks are released.
 - Browser startup exposes `window.createApp()` and starts once on DOM ready.
 - No sibling imports are needed for isolated API tests.
 

@@ -98,6 +98,16 @@ class ApiTestCase(unittest.TestCase):
             422,
             "invalid_record",
         )
+        for immutable_kind in ("validation_report", "harness_run"):
+            self.assert_error(
+                self.client.put(
+                    f"/api/episodes/{self.key}/records/{immutable_kind}/evidence-x",
+                    json={"payload": {}, "expected_revision": 0},
+                ),
+                422,
+                "invalid_record",
+            )
+            self.assertIsNone(self.pipeline.latest(self.key, "evidence-x"))
         self.assert_error(
             self.client.put(url, json={"payload": "not-an-object", "expected_revision": 0}),
             422,
@@ -191,6 +201,20 @@ class ApiTestCase(unittest.TestCase):
                 self.client.post(
                     f"/api/episodes/{self.key}/audio",
                     files={"file": ("big.webm", b"abcde", "audio/webm")},
+                ),
+                413,
+                "payload_too_large",
+            )
+        self.assertEqual(self.pipeline.audio_writes, [])
+
+        with mock.patch.object(app_module, "MAX_AUDIO_BYTES", 4), mock.patch.object(
+            app_module, "MAX_MULTIPART_OVERHEAD", 0
+        ):
+            self.assert_error(
+                self.client.post(
+                    f"/api/episodes/{self.key}/audio",
+                    content=b"abcde",
+                    headers={"content-type": "application/json"},
                 ),
                 413,
                 "payload_too_large",

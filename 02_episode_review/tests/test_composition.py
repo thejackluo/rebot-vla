@@ -29,9 +29,13 @@ class CompositionTestCase(unittest.TestCase):
 
     def tearDown(self) -> None:
         _clean_sibling_modules()
+        root = self.tempdir.resolve()
         for entry in list(sys.path):
-            if str(self.tempdir) in entry:
-                sys.path.remove(entry)
+            try:
+                if entry and Path(entry).resolve().is_relative_to(root):
+                    sys.path.remove(entry)
+            except (OSError, RuntimeError):
+                continue
 
     def _write(self, relative: str, text: str) -> Path:
         path = self.tempdir / relative

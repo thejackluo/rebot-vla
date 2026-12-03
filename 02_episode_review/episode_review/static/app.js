@@ -42,6 +42,7 @@
       duration: null,
       dirty: false,
       discardOnStop: false,
+      previous: null,
     },
     errorDirty: false,
     errorRecordId: null,
@@ -175,8 +176,12 @@
     },
   };
 
+  function episodePathFor(key, suffix = "") {
+    return `/api/episodes/${encodeURIComponent(key || "")}${suffix}`;
+  }
+
   function episodePath(suffix = "") {
-    return `/api/episodes/${encodeURIComponent(state.episodeKey || "")}${suffix}`;
+    return episodePathFor(state.episodeKey, suffix);
   }
 
   function requireEpisode(statusId) {
@@ -730,17 +735,21 @@
   function renderDirtyUi() {
     const dirty = hasUnsaved();
     $("dirty-badge").classList.toggle("hidden", !dirty);
+    const recording = Boolean(state.audio.recorder && state.audio.recorder.state === "recording");
     const instruction = state.instruction;
     if (instruction) {
       const approvedUnchanged =
         instruction.savedPayload?.review_state === "approved" && instruction.draftText === instruction.savedText;
+      $("save-instruction").disabled = instruction.revision > 0 && !instruction.dirty;
       $("approve-instruction").disabled =
         instruction.dirty || instruction.revision === 0 || approvedUnchanged;
     }
     const label = state.label;
     if (label) {
       const approvedUnchanged = label.saved?.review_state === "approved" && !label.dirty;
-      $("approve-label").disabled = !label.saved || label.dirty || approvedUnchanged;
+      $("save-label").disabled =
+        recording || (Boolean(label.saved) && !label.dirty && !state.audio.dirty);
+      $("approve-label").disabled = recording || !label.saved || label.dirty || approvedUnchanged;
     }
   }
 
@@ -1045,12 +1054,61 @@
     if (audio.duration !== null) parts.push(`Recorder-declared duration ${fmt(audio.duration, 2)} s.`);
     parts.push("No transcription or word-level alignment is performed.");
     $("audio-status").textContent = parts.join(" ");
+    renderDirtyUi();
   }
 
   function releaseStream(stream = state.audio.stream) {
     if (!stream) return;
     stream.getTracks().forEach((track) => track.stop());
     if (state.audio.stream === stream) state.audio.stream = null;
+  }
+
+  function snapshotAudioClip() {
+    const audio = state.audio;
+    if (!audio.url && !audio.blob && !audio.mediaId) return null;
+    return {
+      blob: audio.blob,
+      mime: audio.mime,
+      mediaId: audio.mediaId,
+      contentType: audio.contentType,
+      url: audio.url,
+      duration: audio.duration,
+      dirty: audio.dirty,
+    };
+  }
+
+  function clearAudioClipFields() {
+    const audio = state.audio;
+    audio.blob = null;
+    audio.mime = null;
+    audio.mediaId = null;
+    audio.contentType = null;
+    audio.url = null;
+    audio.duration = null;
+    audio.dirty = false;
+  }
+
+  function revokeBlobUrl(url) {
+    if (url && url.startsWith("blob:")) URL.revokeObjectURL(url);
+  }
+
+  function dropPreviousAudioClip() {
+    const previous = state.audio.previous;
+    if (!previous) return;
+    revokeBlobUrl(previous.url);
+    state.audio.previous = null;
+  }
+
+  function restorePreviousAudioClip() {
+    const previous = state.audio.previous;
+    if (!previous) return false;
+    revokeBlobUrl(state.audio.url);
+    state.audio.previous = null;
+    Object.assign(state.audio, previous);
+    if (state.label) state.label.dirty = true;
+    updateAudioUi();
+    if (state.label) renderLabelState();
+    return true;
   }
 
   async function startRecording() {
@@ -1060,7 +1118,7 @@
       $("audio-status").textContent = "MediaRecorder or microphone access is unavailable in this browser. Text-only labeling remains operational.";
       return;
     }
-    if (state.audio.url) discardAudio();
+    const previousClip = snapshotAudioClip();
     const generation = ++state.audioGeneration;
     const episodeKey = state.episodeKey;
     let stream;
@@ -1095,12 +1153,7 @@
 
     state.audio.stream = stream;
     state.audio.chunks = [];
-    state.audio.blob = null;
-    state.audio.mediaId = null;
-    state.audio.contentType = null;
-    state.audio.duration = null;
     state.audio.discardOnStop = false;
-    state.audio.mime = recorder.mimeType || supported || "audio/webm";
     state.audio.recorder = recorder;
 
     recorder.ondataavailable = (event) => {
@@ -1131,6 +1184,7 @@
           // The recorder may already be shutting down after its error event.
         }
       }
+      restorePreviousAudioClip();
       $("audio-status").textContent = `Recording failed: ${event.error?.message || "unknown error"}. Text/draft retained.`;
       updateAudioUi();
     };
@@ -1143,6 +1197,9 @@
       updateAudioUi();
       return;
     }
+    state.audio.previous = previousClip;
+    clearAudioClipFields();
+    state.audio.mime = recorder.mimeType || supported || "audio/webm";
     updateAudioUi();
   }
 
@@ -1161,16 +1218,19 @@
     if (state.audio.discardOnStop) {
       state.audio.discardOnStop = false;
       state.audio.chunks = [];
+      restorePreviousAudioClip();
       updateAudioUi();
       return;
     }
     const chunks = state.audio.chunks;
     state.audio.chunks = [];
     if (!chunks.length) {
+      restorePreviousAudioClip();
       $("audio-status").textContent = "No audio data was captured. Text/draft retained.";
       updateAudioUi();
       return;
     }
+    dropPreviousAudioClip();
     const mime = state.audio.mime || "audio/webm";
     const blob = new Blob(chunks, { type: mime });
     state.audio.blob = blob;
@@ -1211,21 +1271,19 @@
       }
     }
     releaseStream();
-    if (state.audio.url && state.audio.url.startsWith("blob:")) URL.revokeObjectURL(state.audio.url);
-    state.audio.url = null;
-    state.audio.blob = null;
-    state.audio.chunks = [];
-    state.audio.mediaId = null;
-    state.audio.contentType = null;
-    state.audio.duration = null;
-    state.audio.dirty = false;
     state.audio.recorder = null;
-    $("audio-player").removeAttribute("src");
-    $("audio-player").classList.add("hidden");
-    updateAudioUi();
-    if (state.label) {
-      state.label.dirty = true;
-      renderLabelState();
+    const restored = restorePreviousAudioClip();
+    if (!restored) {
+      revokeBlobUrl(state.audio.url);
+      clearAudioClipFields();
+      state.audio.chunks = [];
+      $("audio-player").removeAttribute("src");
+      $("audio-player").classList.add("hidden");
+      updateAudioUi();
+      if (state.label) {
+        state.label.dirty = true;
+        renderLabelState();
+      }
     }
   }
 
@@ -1240,7 +1298,8 @@
       }
     }
     releaseStream();
-    if (state.audio.url && state.audio.url.startsWith("blob:")) URL.revokeObjectURL(state.audio.url);
+    revokeBlobUrl(state.audio.url);
+    if (state.audio.previous) revokeBlobUrl(state.audio.previous.url);
     state.audio = {
       recorder: null,
       stream: null,
@@ -1253,6 +1312,7 @@
       duration: null,
       dirty: false,
       discardOnStop: false,
+      previous: null,
     };
     $("audio-player").removeAttribute("src");
     $("audio-player").classList.add("hidden");
@@ -1271,6 +1331,10 @@
       }
     }
     releaseStream();
+    if (state.audio.previous) {
+      state.audio.recorder = null;
+      restorePreviousAudioClip();
+    }
   }
 
   function stopCaptureOnLeave() {
@@ -1285,24 +1349,27 @@
       }
     }
     releaseStream();
-    if (state.audio.url && state.audio.url.startsWith("blob:")) URL.revokeObjectURL(state.audio.url);
+    revokeBlobUrl(state.audio.url);
+    if (state.audio.previous) revokeBlobUrl(state.audio.previous.url);
     state.audio.url = null;
     state.audio.blob = null;
+    state.audio.mime = null;
     state.audio.mediaId = null;
     state.audio.contentType = null;
     state.audio.duration = null;
     state.audio.chunks = [];
     state.audio.dirty = false;
     state.audio.recorder = null;
+    state.audio.previous = null;
     $("audio-player").removeAttribute("src");
     $("audio-player").classList.add("hidden");
     updateAudioUi();
   }
 
   // ---------------------------------------------------------------- records
-  async function saveRecord(kind, recordId, payload, expectedRevision) {
+  async function saveRecord(kind, recordId, payload, expectedRevision, episodeKey = state.episodeKey) {
     return API.put(
-      episodePath(`/records/${encodeURIComponent(kind)}/${encodeURIComponent(recordId)}`),
+      episodePathFor(episodeKey, `/records/${encodeURIComponent(kind)}/${encodeURIComponent(recordId)}`),
       { payload, expected_revision: expectedRevision },
     );
   }
@@ -1341,6 +1408,8 @@
   async function saveInstruction(approve) {
     const draft = state.instruction;
     if (!draft) return false;
+    const generation = state.loadGeneration;
+    const key = state.episodeKey;
     const text = $("instruction-text").value.trim();
     const reviewer = $("instruction-reviewer").value.trim();
     if (!text) {
@@ -1349,6 +1418,10 @@
     }
     if (approve && !reviewer) {
       setMessage("A nonempty reviewer is required to approve.", "error");
+      return false;
+    }
+    if (!approve && draft.revision > 0 && text === draft.savedText && !draft.dirty) {
+      setMessage("No instruction changes to save.", "warn");
       return false;
     }
     if (approve && draft.revision === 0) {
@@ -1378,7 +1451,8 @@
       plan_step_ref: null,
     };
     try {
-      const record = await saveRecord("annotation", draft.recordId, payload, draft.revision);
+      const record = await saveRecord("annotation", draft.recordId, payload, draft.revision, key);
+      if (generation !== state.loadGeneration || key !== state.episodeKey) return true;
       draft.revision = record.revision;
       draft.savedText = text;
       draft.draftText = text;
@@ -1394,6 +1468,7 @@
       setMessage(`Instruction saved at revision ${record.revision} (${record.payload.review_state}).`, "good");
       return true;
     } catch (error) {
+      if (generation !== state.loadGeneration || key !== state.episodeKey) return false;
       handleSaveError(error, "instruction", draft.recordId);
       return false;
     }
@@ -1480,6 +1555,16 @@
   async function saveLabel(approve) {
     const label = state.label;
     if (!label) return false;
+    const generation = state.loadGeneration;
+    const key = state.episodeKey;
+    if (state.audio.recorder && state.audio.recorder.state === "recording") {
+      setMessage("Stop or discard the active recording before saving the label.", "warn");
+      return false;
+    }
+    if (!approve && label.saved && !label.dirty && !state.audio.dirty) {
+      setMessage("No label changes to save.", "warn");
+      return false;
+    }
     const kind = $("label-kind").value;
     const text = $("label-text").value.trim();
     const start = num($("label-start").value);
@@ -1507,7 +1592,8 @@
     if (state.audio.blob && !state.audio.mediaId) {
       $("audio-status").textContent = "Uploading audio before linking the annotation…";
       try {
-        const stored = await API.uploadAudio(state.episodeKey, state.audio.blob, state.audio.mime || "audio/webm");
+        const stored = await API.uploadAudio(key, state.audio.blob, state.audio.mime || "audio/webm");
+        if (generation !== state.loadGeneration || key !== state.episodeKey) return true;
         state.audio.mediaId = stored.media_id;
         state.audio.contentType = stored.content_type;
         state.audio.blob = null;
@@ -1541,7 +1627,8 @@
     if (!label.recordId) label.recordId = nowId(`ann-${kind}`);
     const recordId = label.recordId;
     try {
-      const record = await saveRecord("annotation", recordId, payload, label.revision);
+      const record = await saveRecord("annotation", recordId, payload, label.revision, key);
+      if (generation !== state.loadGeneration || key !== state.episodeKey) return true;
       state.label = {
         recordId: record.record_id,
         revision: record.revision,
@@ -1560,6 +1647,7 @@
       setMessage(`Timed label saved at revision ${record.revision} (${record.payload.review_state}).`, "good");
       return true;
     } catch (error) {
+      if (generation !== state.loadGeneration || key !== state.episodeKey) return false;
       handleSaveError(error, "label", recordId);
       return false;
     }
@@ -1568,6 +1656,8 @@
   async function saveErrorEvent(event) {
     if (event) event.preventDefault();
     if (!requireEpisode("error-status")) return false;
+    const generation = state.loadGeneration;
+    const key = state.episodeKey;
     const description = $("error-description").value.trim();
     if (!description) {
       $("error-status").textContent = "Description is required.";
@@ -1608,7 +1698,8 @@
     };
     if (!state.errorRecordId) state.errorRecordId = nowId("error");
     try {
-      const record = await saveRecord("error_event", state.errorRecordId, payload, 0);
+      const record = await saveRecord("error_event", state.errorRecordId, payload, 0, key);
+      if (generation !== state.loadGeneration || key !== state.episodeKey) return true;
       replaceRecord(record);
       state.errorDirty = false;
       state.errorRecordId = null;
@@ -1619,6 +1710,7 @@
       setMessage("Human task-error event saved separately from automated findings.", "good");
       return true;
     } catch (error) {
+      if (generation !== state.loadGeneration || key !== state.episodeKey) return false;
       handleSaveError(error, "error", state.errorRecordId);
       $("error-status").textContent = `Save failed: ${error.message}`;
       return false;
@@ -1638,6 +1730,8 @@
     if (event) event.preventDefault();
     const ref = state.selectedFinding;
     if (!ref) return false;
+    const generation = state.loadGeneration;
+    const key = state.episodeKey;
     const recordId = `fr-${safeId(ref.runId)}-${safeId(ref.checkId)}-${ref.index}`;
     const existing = state.records.find((record) => record.record_id === recordId && record.kind === "finding_review");
     const payload = {
@@ -1651,7 +1745,14 @@
       note: $("finding-note").value.trim(),
     };
     try {
-      const record = await saveRecord("finding_review", recordId, payload, existing ? existing.revision : 0);
+      const record = await saveRecord(
+        "finding_review",
+        recordId,
+        payload,
+        existing ? existing.revision : 0,
+        key,
+      );
+      if (generation !== state.loadGeneration || key !== state.episodeKey) return true;
       replaceRecord(record);
       state.findingDirty = false;
       $("finding-status").textContent = `Disposition saved at revision ${record.revision}.`;
@@ -1660,6 +1761,7 @@
       setMessage("Finding disposition saved separately from human task-error records.", "good");
       return true;
     } catch (error) {
+      if (generation !== state.loadGeneration || key !== state.episodeKey) return false;
       $("finding-status").textContent = `Save failed: ${error.message}`;
       handleSaveError(error, "finding", recordId);
       return false;
@@ -1669,8 +1771,12 @@
   // ---------------------------------------------------------------- conflict
   async function reloadConflict() {
     if (!state.conflict) return;
+    const generation = state.loadGeneration;
+    const key = state.episodeKey;
     try {
-      state.records = await API.get(episodePath("/records"));
+      const records = await API.get(episodePathFor(key, "/records"));
+      if (generation !== state.loadGeneration || key !== state.episodeKey) return;
+      state.records = records;
       const latest = state.records.find((record) => record.record_id === state.conflict.recordId);
       if (!latest) {
         $("conflict-latest").textContent = "Latest record was not found. The draft is retained; save again only after deciding how to proceed.";
@@ -1692,6 +1798,7 @@
       $("conflict-latest").textContent = `Rebased onto saved revision ${latest.revision}; your draft is retained. Saving will create revision ${latest.revision + 1}.`;
       setMessage(`Rebased onto revision ${latest.revision}. Review the retained draft before saving.`, "warn", 0);
     } catch (error) {
+      if (generation !== state.loadGeneration || key !== state.episodeKey) return;
       setMessage(`Could not reload latest records: ${error.message}`, "error", 0);
     }
   }
@@ -1744,14 +1851,22 @@
         return;
       }
     }
+    const generation = state.loadGeneration;
+    const key = state.episodeKey;
     $("validation-status").textContent = "Running injected validation checker…";
     try {
-      state.validation = await API.post(episodePath("/validate"), { config });
-      state.records = await API.get(episodePath("/records"));
+      const report = await API.post(episodePathFor(key, "/validate"), { config });
+      if (generation !== state.loadGeneration || key !== state.episodeKey) return;
+      const records = await API.get(episodePathFor(key, "/records"));
+      if (generation !== state.loadGeneration || key !== state.episodeKey) return;
+      state.validation = report;
+      state.records = records;
       state.selectedFinding = null;
+      state.findingDirty = false;
       renderValidation();
       setMessage(`Validation report ${state.validation.run_id} saved as immutable evidence.`, "good");
     } catch (error) {
+      if (generation !== state.loadGeneration || key !== state.episodeKey) return;
       if (error.status === 503) {
         $("validation-status").textContent = "Validation is unavailable (503): no checker was composed. Review remains usable.";
       } else {
@@ -1822,28 +1937,36 @@
 
   async function previewExport() {
     if (!requireEpisode("export-status")) return;
+    const generation = state.loadGeneration;
+    const key = state.episodeKey;
     const purpose = $("export-purpose").value;
     $("export-status").textContent = "Building export preview…";
     try {
-      const preview = await API.post(episodePath("/export-preview"), { purpose });
+      const preview = await API.post(episodePathFor(key, "/export-preview"), { purpose });
+      if (generation !== state.loadGeneration || key !== state.episodeKey) return;
       state.lastExport = preview;
       renderExportResult(preview, false);
       $("export-status").textContent = "Preview only: no export or manifest was written. Check revisions, exclusions, and missing requirements before exporting.";
     } catch (error) {
+      if (generation !== state.loadGeneration || key !== state.episodeKey) return;
       $("export-status").textContent = `Preview failed (${error.status || "network"}): ${error.message}`;
     }
   }
 
   async function runExport() {
     if (!requireEpisode("export-status")) return;
+    const generation = state.loadGeneration;
+    const key = state.episodeKey;
     const purpose = $("export-purpose").value;
     $("export-status").textContent = "Saving export through the pipeline…";
     try {
-      const result = await API.post(episodePath("/exports"), { purpose });
+      const result = await API.post(episodePathFor(key, "/exports"), { purpose });
+      if (generation !== state.loadGeneration || key !== state.episodeKey) return;
       state.lastExport = result;
       renderExportResult(result, true);
       $("export-status").textContent = "Export saved locally. It is not a claim of training readiness.";
     } catch (error) {
+      if (generation !== state.loadGeneration || key !== state.episodeKey) return;
       $("export-status").textContent = `Export failed (${error.status || "network"}): ${error.message}`;
     }
   }
@@ -1873,6 +1996,8 @@
 
   async function submitHarness() {
     if (!requireEpisode("harness-status")) return;
+    const generation = state.loadGeneration;
+    const key = state.episodeKey;
     const selected = $("harness-instruction").value;
     const approved = state.records.find(
       (record) =>
@@ -1922,12 +2047,16 @@
     };
     $("harness-status").textContent = "Submitting mock harness request…";
     try {
-      const run = await API.post(episodePath("/harness"), request);
+      const run = await API.post(episodePathFor(key, "/harness"), request);
+      if (generation !== state.loadGeneration || key !== state.episodeKey) return;
+      const records = await API.get(episodePathFor(key, "/records"));
+      if (generation !== state.loadGeneration || key !== state.episodeKey) return;
       state.lastHarness = run;
+      state.records = records;
       renderHarnessResult(run);
-      state.records = await API.get(episodePath("/records"));
       $("harness-status").textContent = `Mock run ${run.run_id} saved as immutable evidence. Mode mock; execution is not allowed.`;
     } catch (error) {
+      if (generation !== state.loadGeneration || key !== state.episodeKey) return;
       if (error.status === 503) {
         $("harness-status").textContent = "Mock harness is unavailable (503): no harness was composed. Review and export remain usable.";
       } else {
@@ -1954,6 +2083,10 @@
   }
 
   async function saveAllDrafts() {
+    if (state.audio.recorder && state.audio.recorder.state === "recording") {
+      $("nav-status").textContent = "Stop or discard the active recording before saving drafts.";
+      return false;
+    }
     $("nav-status").textContent = "Saving drafts…";
     if (state.instruction?.dirty && !(await saveInstruction(false))) {
       $("nav-status").textContent = "Instruction draft could not be saved. Resolve the error before leaving.";
