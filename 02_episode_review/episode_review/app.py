@@ -515,4 +515,5 @@ def create_app(
         return FileResponse(STATIC_DIR / "index.html", media_type="text/html")
 
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
-    return _AudioBodyLimitMiddleware(app)
+    app.add_middleware(_AudioBodyLimitMiddleware)
+    return app
