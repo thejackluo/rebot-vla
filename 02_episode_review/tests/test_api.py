@@ -516,6 +516,22 @@ class ApiTestCase(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 200, response.text)
 
+        with mock.patch.object(app_module, "MAX_AUDIO_BYTES", 4), mock.patch.object(
+            app_module, "MAX_MULTIPART_OVERHEAD", 0
+        ):
+            self.assert_error(
+                self.client.post(
+                    f"/api/episodes/{self.key}/audio",
+                    content=b"abcde",
+                    headers={
+                        "Origin": "http://evil.example",
+                        "content-type": "application/json",
+                    },
+                ),
+                403,
+                "unsafe_origin",
+            )
+
         response = self.client.get("/api/episodes", headers={"Host": "evil.example"})
         self.assertEqual(response.status_code, 200)
 
