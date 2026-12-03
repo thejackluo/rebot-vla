@@ -32,7 +32,7 @@ The launcher keeps loopback binding, loads sibling pipeline/validator/harness im
 - Playback is bounded to valid declared segment/episode bounds, and native video controls are omitted so seeking cannot bypass the bound. Invalid/missing bounds disable playback.
 - Episode loads and validation/harness/export/record responses are generation-guarded so stale async results cannot replace a newer selection.
 - Starting a replacement recording snapshots the existing linked clip and restores it on permission denial, recorder failure, no captured data, or discard; saving is blocked while capture is active.
-- No-op draft saves are disabled/refused so clicking Save cannot silently revoke an unchanged approval.
+- No-op draft saves are disabled/refused by comparing instruction text and composed label content (including interval, phase, meaning, outcome, semantic refs, and audio ref), so edit-and-revert or record-then-discard cannot silently revoke an unchanged approval.
 - Capture sessions are invalidated on navigation/discard, and media tracks are released.
 - Browser startup exposes `window.createApp()` and starts once on DOM ready.
 - No sibling imports are needed for isolated API tests.
