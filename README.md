@@ -6,48 +6,55 @@ Georgia Tech VIP Autobots · F1 ArmBuild / ArmVLA
 
 ## What can I run now?
 
-As checked on **December 8, 2026** (snapshot `d3cf002`), `main` contains runnable:
+The current checkout contains runnable:
 
 - **M1 — Data pipeline:** source adapters, versioned annotation storage, export/reopen, and public-dataset preparation.
+- **M2 — Browser workbench:** episode/camera playback, traces, text/audio labels, findings, export preview, and mock requests, composed with the real sibling services.
 - **M3 — Validation:** recording-integrity checks, synthetic fixtures, and CSV/Markdown/PNG/JSON reports.
 - **M4 — Mock harness:** two deterministic task templates, approved-instruction binding, action rejection tests, and saved run evidence.
 
-**The M2 browser workbench is still on `impl/m2-episode-review`, not in this checkout.** On `main`, `02_episode_review/` contains its specification, not `run.py`. Start with the command-line walkthrough below; there is no integrated browser app to launch from `main` yet.
+**Start with the three launchers below.** The M2 development component has been brought into this checkout from `impl/m2-episode-review`; a branch switch is no longer needed. Its full public-demo/microphone acceptance checklist is not yet complete.
 
 This is **not a trained VLA policy or robot controller**. Nothing below needs a robot, GPU, ROS, private team checkout, or model download. Mock plans never authorize execution.
 
-## 1. Get the project and set up Python
+## 1. One-click setup → dataset → browser
 
-Install [Git](https://git-scm.com/downloads) and [Miniconda](https://docs.conda.io/projects/conda/en/latest/user-guide/install/index.html), then open a terminal. On Windows, use **Miniconda PowerShell Prompt** so `conda` is available.
+Install **[Python 3.13](https://www.python.org/downloads/)** once, then obtain this repository. On Windows, enable the Python launcher / add Python to PATH. An existing conda Python 3.13 also works. No robot, GPU, Node/npm, or conda installation is needed.
 
 ```powershell
 git clone https://github.com/thejackluo/rebot-vla.git
 cd rebot-vla
-conda env create -f environment.yml
-conda activate rebot-vla
-python --version
 ```
 
-If you already have the repository, open its existing folder instead of cloning another copy. Run **all subsequent commands from the repository root**: the folder containing this README and `environment.yml`. Python should report **3.13.x**.
+If you already have it, use your existing folder rather than cloning again.
 
-Activate `rebot-vla` again whenever you open a new terminal. If the environment already exists, use `conda activate rebot-vla` rather than creating it again. To pick up newly added dependencies in an older environment, run `conda env update -f environment.yml`.
+**Windows:** open `scripts/` in File Explorer and double-click, in order:
 
-<details>
-<summary>Alternative: Python 3.13 + pip, without conda</summary>
+1. **[`setup.cmd`](scripts/setup.cmd)** — creates `.venv` and installs dependencies.
+2. **[`download_dataset.cmd`](scripts/download_dataset.cmd)** — downloads/reuses the pinned ten-episode public dataset.
+3. **[`run_browser.cmd`](scripts/run_browser.cmd)** — starts the real services and opens the browser.
 
-From the repository root, using your Python 3.13 interpreter:
+**macOS/Linux/Unix:** run:
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
+```sh
+sh scripts/setup.sh
+sh scripts/download_dataset.sh
+sh scripts/run_browser.sh
 ```
 
-On macOS/Linux, activate with `source .venv/bin/activate` instead. If PowerShell blocks activation, call `.\.venv\Scripts\python.exe` in place of `python`; no execution-policy change is required.
+macOS also has matching **`.command`** files for Finder double-click launching. If executable permissions were lost in a ZIP/Windows checkout, run the setup shell command once first; it makes the Unix launchers executable.
 
-</details>
+Wait for each step to succeed before the next. Initial setup/download needs internet. The browser opens at **http://127.0.0.1:8765**; keep the terminal open and stop with **Ctrl+C**. The three launchers select `.venv` automatically, work from other directories, and handle paths with spaces.
 
-The root dependencies cover the command-line components and now include the public-data downloader and browser-service dependencies. Installing those dependencies does **not** bring the unmerged UI source into this checkout. The walkthrough was exercised in an existing Windows environment with Python 3.13.5; a completely fresh environment installation and other operating systems remain unverified.
+See **[scripts/README.md](scripts/README.md)** for existing-download reuse, different ports, headless mode, tests, and troubleshooting. The scripts install Python dependencies, not Python itself or OS codecs, and do not modify system/conda packages.
+
+### Optional manual command-line walkthrough
+
+Sections 2–5 below are additional experiments, not prerequisites for the three buttons. Their commands run from the repository root and use the environment you created:
+
+- Windows: activate with `.\.venv\Scripts\Activate.ps1`, or replace `python` with `.\.venv\Scripts\python.exe` if activation is blocked.
+- Unix: activate with `source .venv/bin/activate`, or use `.venv/bin/python`.
+- Prefer conda? `conda env create -f environment.yml` then `conda activate rebot-vla` remains an alternative for manual commands. The one-click scripts deliberately use their own `.venv`.
 
 ## 2. First run: generate data and inspect the reports
 
@@ -77,11 +84,13 @@ These suites do not need public-data access or robot hardware:
 
 ```powershell
 python 01_data_pipeline/run_tests.py
+python 02_episode_review/run_tests.py
 python 03_validation_harness/run_tests.py
 python 04_vla_harness/run_tests.py
+python scripts/run_tests.py
 ```
 
-Measured on the checked snapshot: **63 pipeline tests passed; 53 validation tests passed with 1 skipped; 100 harness tests passed.** The validation skip checks for a previously generated `local_results/fake_smoke/validation.json`; its absence on a fresh clone is expected. The walkthrough above deliberately uses a different output directory.
+In the fresh one-click Windows environment, **63 pipeline, 26 review, 53 validation, 100 harness, and 29 launcher tests passed**, with **1 validation skip**. That skip checks for a previously generated `local_results/fake_smoke/validation.json`; its absence on a fresh clone is expected. The walkthrough above deliberately uses a different output directory.
 
 Success ends with `OK` (possibly with a reported skip). Some negative tests deliberately print errors; judge the final test summary and exit status, not individual logged messages.
 
@@ -189,7 +198,7 @@ The setup above includes the downloader. Request that exact revision:
 python 01_data_pipeline/run.py prepare-demo --data-root local_data/so101_real_manual --sources-out local_data/so101-sources.json --download
 ```
 
-**Known downloader limitation:** an earlier run on this machine failed inside `huggingface_hub`/`httpx2` with `Decompressor.decompress() got an unexpected keyword argument 'output_buffer_limit'`. The download path is not claimed verified here. Do not repeatedly retry that error; use a clean environment or an already-downloaded copy of the same pinned revision.
+**Earlier environment limitation:** a globally installed `huggingface_hub`/`httpx2` combination failed with `Decompressor.decompress() got an unexpected keyword argument 'output_buffer_limit'`. The new isolated one-click setup and actual pinned download both succeeded on Windows. If that error occurs in another environment, use the isolated setup or an existing pinned copy; do not repeatedly retry it.
 
 For an existing copy, omit `--download` and point `--data-root` at the folder containing `meta/`, `data/`, and `videos/`:
 
@@ -200,22 +209,21 @@ python 01_data_pipeline/run.py inspect --sources local_data/so101-sources.json -
 
 Check **`ready: true`**, ten episodes, and both cameras marked available before proceeding. A sources file can still be written when preparation reports `ready: false`; file existence alone is not success. The existing-copy preparation and inspection paths were rerun successfully on all ten locally downloaded episodes.
 
-This verifies metadata/source access, **not browser video decoding, camera synchronization, or microphone operation**. Do not run the legacy checker with one angular unit across this mixed-unit dataset. See [the public-input handoff](01_data_pipeline/DEMO_INPUT.md) for provenance and limitations; its M2 launch recipe is not available on the current `main`.
+This verifies metadata/source access, **not browser video decoding, camera synchronization, or microphone operation**. Do not run the legacy checker with one angular unit across this mixed-unit dataset. See [the public-input handoff](01_data_pipeline/DEMO_INPUT.md) for provenance and limitations; older `--demo` launch recipes there remain future requirements.
 
-## Where is the browser UI?
+## Browser UI and remaining limits
 
-The implementation is on **`impl/m2-episode-review`**. Its isolated suite was rerun with **26/26 tests passing**, but that is branch evidence, not a browser/device acceptance pass.
+Run [`scripts/run_browser.cmd`](scripts/run_browser.cmd) or `sh scripts/run_browser.sh` after the setup/dataset steps. The M2 workbench is included here and its isolated suite passes, but that is not a complete browser/device acceptance pass.
 
-A first-time clone of `main` cannot yet launch the reviewer, record audio in it, or complete the composed visual demo. Checking out M2 alone is also insufficient: its launcher needs the real sibling components in the same repository layout.
-
-Once M2 is integrated with the current main components, its current development launcher is:
+For manual launching inside an activated environment:
 
 ```powershell
-python -m pip install -r 02_episode_review/requirements.txt
 python 02_episode_review/run.py --sources local_data/so101-sources.json --workspace local_results/review-workspace --port 8765
 ```
 
-Then open **http://127.0.0.1:8765** and keep the terminal running; stop with **Ctrl+C**. These are **conditional instructions**, not commands to run while `02_episode_review/run.py` is absent. The branch launcher currently does not accept `--demo`; that flag and final public-data composition are still requirements, not completed features.
+The scripts open **http://127.0.0.1:8765** only after HTTP readiness; manual launching requires you to open it yourself. Keep the terminal running; stop with **Ctrl+C**. `--demo` mode, controlled-fault/export-reopen UI additions, and full microphone/playback acceptance remain separate requirements, not completed features.
+
+Verified here: fresh Windows setup, actual pinned download, Windows/POSIX-wrapper HTTP startup, and in-app Chromium video playback, test-note persistence, and repeated validation. Native macOS/Linux execution and microphone recording/listening are not yet verified; see [script test evidence](scripts/README.md#verification-on-december-8-2026).
 
 ## Troubleshooting
 
@@ -224,13 +232,13 @@ Then open **http://127.0.0.1:8765** and keep the terminal running; stop with **C
 - **Cannot open a numbered script path:** return to the repository root. Do not run the root-relative commands from inside a component folder.
 - **No synthetic video / no `ffprobe`:** core tests and non-video reports remain usable. `ffprobe` is an optional system dependency; absent probing is not successful sync validation.
 - **A harness run already exists:** choose a new `--out`; existing evidence is intentionally not overwritten.
-- **No browser launcher or missing `--demo`:** see the branch-status explanation above, not an installation fix.
+- **Missing `--demo`:** use the supported scripts/development command above; that flag is still a future requirement.
 - **Public media cannot play:** AV1 decoding and actual playback remain target-browser checks; metadata availability does not establish them.
 
 ## Components, limits, and further reading
 
 1. [`01_data_pipeline/`](01_data_pipeline/HANDOFF.md) — adapters, shared records, local persistence, and annotation/evidence exports.
-2. [`02_episode_review/`](02_episode_review/SPEC.md) — review workbench specification; implementation awaiting integration.
+2. [`02_episode_review/`](02_episode_review/HANDOFF.md) — local browser workbench, composed with the real pipeline/checker/mock harness.
 3. [`03_validation_harness/`](03_validation_harness/HANDOFF.md) — pure validator plus legacy report tooling. Physical checks are explicitly skipped in the pure validator; legacy heuristics are not calibrated robot diagnoses.
 4. [`04_vla_harness/`](04_vla_harness/HANDOFF.md) — deterministic mock plans and fixture-action validation, not model inference.
 
