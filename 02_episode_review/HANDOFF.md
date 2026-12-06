@@ -23,10 +23,12 @@ The launcher keeps loopback binding, loads sibling pipeline/validator/harness im
 
 - FastAPI app factory and all frozen episode, record, media, validation, export, and harness routes.
 - Loopback Host/Origin protection for writes; the Origin must match the request loopback host, scheme, and port.
-- Registered-media reads with Range support and traversal rejection.
-- Audio upload limits and MIME allowlist.
+- Registered-media reads with Range support and traversal rejection; multi-range responses have their boundary moved into `Content-Type` (Starlette 0.41.x writes it into `Content-Range`), and media responses set `X-Content-Type-Options: nosniff`.
+- Audio upload limits and MIME allowlist; uploaded/registered media types are reduced to header-safe values before being served.
 - Revision-aware record saves and 409 conflict handling; the generic record route refuses `validation_report` and `harness_run`, which are created only by their dedicated immutable endpoints.
-- Immutable validation/harness record persistence through pipeline interfaces.
+- Immutable validation/harness record persistence through pipeline interfaces; checker and harness results are shape-checked (schema fields, finite JSON, exact episode/run binding, mock-only, `execution_allowed=false`) before persistence, so malformed results fail explicitly instead of being stored.
+- JSON write bodies are bounded to 4 MiB, must be UTF-8 objects, and reject the non-standard `NaN`/`Infinity` literals that Python's JSON parser otherwise accepts.
+- Export responses recursively null `manifest_path` at any nesting depth, so resolved filesystem paths cannot leak through nested or future fields.
 - Audio uploads are preflighted against the declared body size, then bounded to 25 MiB and the MIME allowlist.
 - Vanilla HTML/CSS/JS workbench with episode/camera navigation, named trace canvas, labels, audio lifecycle, finding review, error events, export preview, and mock-harness panel.
 - Playback is bounded to valid declared segment/episode bounds, and native video controls are omitted so seeking cannot bypass the bound. Invalid/missing bounds disable playback.
@@ -58,9 +60,11 @@ node --check 02_episode_review/episode_review/static/app.js
 python -m compileall -q 02_episode_review/episode_review 02_episode_review/run.py 02_episode_review/run_tests.py
 ```
 
-Actual result: **26 tests passed**, 0 failures, 0 errors, 0 skipped; JavaScript syntax and Python compilation checks passed.
+Actual result: **37 tests passed**, 0 failures, 0 errors, 0 skipped; JavaScript syntax and Python compilation checks passed.
 
-Coverage includes route shapes, stale revisions, interval validation, audio upload limits (including a chunked request with no usable Content-Length), range/media reads, exact Host/Origin guards, traversal, immutable evidence creation/update blocking, unavailable validator/harness, sanitized unexpected errors, composition root behavior, source wrappers, static UI assets, refusal to compose a module from the wrong worktree, clear startup failure for app construction, and a composed launcher + app smoke request.
+Coverage includes route shapes, stale revisions, interval validation, audio upload limits (including a chunked request with no usable Content-Length), range/media reads (open-ended, suffix, past-EOF, multi-range, malformed), non-finite/oversized JSON rejection, recursive export-path scrubbing, header-safe media types, checker/harness result-shape rejection, exact Host/Origin guards, traversal, immutable evidence creation/update blocking, unavailable validator/harness, sanitized unexpected errors, composition root behavior, source-registration validation, duplicate `sys.path` prevention, static UI element IDs, refusal to compose a module from the wrong worktree, clear startup failure for app construction, and a composed launcher + app smoke request.
+
+A read-only cross-check against the real Milestone 3 `validate_episode` (`rebot.validation/1`) and Milestone 4 `run_harness` outputs confirmed the new result-shape checks accept those exact contracts.
 
 ## Browser/device status
 
