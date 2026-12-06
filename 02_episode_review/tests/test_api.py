@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from episode_review import create_app
 from episode_review import app as app_module
-from tests.fakes import FakeHarness, FakePipeline, FakeValidator, load_fixture
+from tests.fakes import FakeFaultRunner, FakeHarness, FakePipeline, FakeValidator, load_fixture
 
 BASE_URL = "http://127.0.0.1:8765"
 
@@ -573,6 +573,11 @@ class ApiTestCase(unittest.TestCase):
         self.assertIn("episode-review", response.text)
         self.assertIn("/static/app.js", response.text)
         self.assertIn("Capabilities &amp; quality", response.text)
+        self.assertIn("Simulation provenance", response.text)
+        self.assertIn("Controlled fault tests", response.text)
+        self.assertIn("Reopen archived export", response.text)
+        self.assertIn("Project task ID", response.text)
+        self.assertIn("Label validity (pipeline-enforced)", response.text)
         self.assertNotIn('id="episode-video" controls', response.text)
         self.assertIn('id="episode-video" playsinline', response.text)
 
@@ -886,6 +891,144 @@ class ApiTestCase(unittest.TestCase):
         self.assertIsNone(re.search(r"\son[a-z]+\s*=", html))
         self.assertNotIn("javascript:", html.lower())
         self.assertIn("if (started) return;", script)
+
+    def test_fault_tests_route_deep_copies_and_validates_result(self) -> None:
+        runner = FakeFaultRunner()
+        client = TestClient(
+            create_app(self.pipeline, fault_runner=runner), base_url=BASE_URL
+        )
+        response = client.post(
+            f"/api/episodes/{self.key}/fault-tests",
+            json={"config": {"run_id": "fault-api-1"}},
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        result = response.json()
+        self.assertEqual(result["run_id"], "fault-api-1")
+        self.assertEqual(result["test_mode"], "controlled_faults")
+        self.assertEqual(result["summary"], {"eligible": 3, "detected": 3, "missed": 0, "skipped": 0, "errors": 0})
+        self.assertEqual(len(runner.calls), 1)
+        self.assertEqual(self.pipeline.record_writes, [])
+
+        class SharedBundlePipeline(FakePipeline):
+            def get_episode(self, episode_key: str):
+                return self.bundle
+
+        shared = SharedBundlePipeline(self.bundle)
+        original_duration = shared.bundle["duration_s"]
+        original_streams = copy.deepcopy(shared.bundle["streams"])
+        mutating = FakeFaultRunner(mutate_bundle=True)
+        client = TestClient(create_app(shared, fault_runner=mutating), base_url=BASE_URL)
+        response = client.post(f"/api/episodes/{self.key}/fault-tests", json={"config": None})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(shared.bundle["duration_s"], original_duration)
+        self.assertEqual(shared.bundle["streams"], original_streams)
+
+        missing = TestClient(create_app(self.pipeline), base_url=BASE_URL)
+        self.assert_error(
+            missing.post(f"/api/episodes/{self.key}/fault-tests", json={"config": None}),
+            503,
+            "unavailable",
+        )
+        self.assert_error(
+            client.post(f"/api/episodes/{self.key}/fault-tests", json={"config": []}),
+            422,
+            "invalid_request",
+        )
+
+        class MutatingFaultRunner(FakeFaultRunner):
+            def __init__(self, mutate):
+                super().__init__()
+                self.mutate = mutate
+
+            def __call__(self, bundle, config=None):
+                result = super().__call__(bundle, config)
+                self.mutate(result)
+                return result
+
+        mutations = [
+            lambda result: result.update({"cases": "none"}),
+            lambda result: result.update({"episode_key": "another-episode"}),
+            lambda result: result["summary"].update({"detected": 99}),
+            lambda result: result.update({"training_eligible": True}),
+            lambda result: result.update({"test_mode": "production"}),
+            lambda result: result["baseline_report"].update({"integrity_status": "mystery"}),
+        ]
+        for index, mutate in enumerate(mutations):
+            client = TestClient(
+                create_app(self.pipeline, fault_runner=MutatingFaultRunner(mutate)),
+                base_url=BASE_URL,
+            )
+            self.assert_error(
+                client.post(
+                    f"/api/episodes/{self.key}/fault-tests",
+                    json={"config": {"run_id": f"fault-bad-{index}"}},
+                ),
+                422,
+                "invalid_record",
+            )
+        self.assertEqual(self.pipeline.record_writes, [])
+
+    def test_reopen_export_returns_archived_records_and_scrubs_paths(self) -> None:
+        class NestedPathPipeline(FakePipeline):
+            def reopen_export(self, export_id: str):
+                result = super().reopen_export(export_id)
+                result["manifest"]["nested"] = {
+                    "path": "C:/secret/manifest.json",
+                    "bundle_path": "C:/secret/episode.json",
+                }
+                result["records"][0]["payload"]["path"] = "C:/secret/annotation.json"
+                return result
+
+        pipeline = NestedPathPipeline(self.bundle)
+        client = TestClient(create_app(pipeline), base_url=BASE_URL)
+        approved = pipeline.seed_record(copy.deepcopy(self.fixture["approved_annotation"]))
+        response = client.post(
+            f"/api/episodes/{self.key}/exports", json={"purpose": "annotation_only"}
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        export_id = response.json()["export_id"]
+
+        response = client.get(f"/api/exports/{export_id}")
+        self.assertEqual(response.status_code, 200, response.text)
+        reopened = response.json()
+        self.assertEqual(set(reopened), {"manifest", "records", "assets"})
+        self.assertIsNone(reopened["manifest"]["manifest_path"])
+        self.assertIsNone(reopened["manifest"]["nested"]["path"])
+        self.assertIsNone(reopened["manifest"]["nested"]["bundle_path"])
+        self.assertIsNone(reopened["records"][0]["payload"]["path"])
+        self.assertNotIn("C:/secret", response.text)
+        self.assertEqual(reopened["manifest"]["export_id"], export_id)
+        archived = [
+            record for record in reopened["records"] if record["record_id"] == approved["record_id"]
+        ]
+        self.assertEqual(len(archived), 1)
+        self.assertEqual(archived[0]["revision"], approved["revision"])
+        self.assertEqual(archived[0]["payload"]["review_state"], "approved")
+
+        changed = copy.deepcopy(approved["payload"])
+        changed["text"] = "Edited after export; archived revision must stay stable."
+        changed["review_state"] = "unreviewed"
+        changed["reviewer"] = None
+        edited = client.put(
+            f"/api/episodes/{self.key}/records/annotation/{approved['record_id']}",
+            json={"payload": changed, "expected_revision": approved["revision"]},
+        )
+        self.assertEqual(edited.status_code, 200, edited.text)
+
+        response = client.get(f"/api/exports/{export_id}")
+        self.assertEqual(response.status_code, 200, response.text)
+        still_archived = [
+            record
+            for record in response.json()["records"]
+            if record["record_id"] == approved["record_id"]
+        ]
+        self.assertEqual(still_archived[0]["revision"], approved["revision"])
+        self.assertEqual(still_archived[0]["payload"]["review_state"], "approved")
+
+        self.assert_error(client.get("/api/exports/export-does-not-exist"), 404, "not_found")
+        self.assert_error(
+            client.get("/api/exports/%2E%2E%5Csecret"), 422, "invalid_record"
+        )
 
     def test_create_app_requires_pipeline(self) -> None:
         with self.assertRaises(TypeError):

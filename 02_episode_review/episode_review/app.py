@@ -8,6 +8,7 @@ services.  Tests use local fakes, while ``run.py`` composes the real siblings.
 
 from __future__ import annotations
 
+import copy
 import json
 import logging
 import os
@@ -49,8 +50,10 @@ CHECK_SEVERITIES = {"pass", "warn", "fail", None}
 INTEGRITY_STATES = {"pass", "warn", "fail", "incomplete"}
 OUTCOMES = {"success", "failure", "unknown"}
 ACTION_VALIDATION_STATES = {"skipped", "valid", "rejected"}
+FAULT_OUTCOMES = {"detected", "missed", "skipped", "error"}
 LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 _MEDIA_TYPE_PREFIX_RE = re.compile(r"^[A-Za-z0-9!#$&^_.+*-]+/[A-Za-z0-9!#$&^_.+*-]+")
+_URLSAFE_ID_RE = re.compile(r"^[A-Za-z0-9._~-]{1,200}$")
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 _ERROR_STATUS = {
@@ -257,11 +260,18 @@ def _validate_record_payload(payload: Any, kind: str) -> dict[str, Any]:
     return payload
 
 
+def _is_path_field(key: Any) -> bool:
+    if not isinstance(key, str):
+        return False
+    lowered = key.lower()
+    return lowered == "path" or lowered == "manifest_path" or lowered.endswith("_path")
+
+
 def _scrub_export(result: Any) -> Any:
     """Recursively remove resolved filesystem paths from export responses."""
     if isinstance(result, dict):
         return {
-            key: (None if key == "manifest_path" else _scrub_export(value))
+            key: (None if _is_path_field(key) else _scrub_export(value))
             for key, value in result.items()
         }
     if isinstance(result, list):
@@ -467,6 +477,124 @@ def _validate_harness_run(run: dict[str, Any], episode_key: str, request: dict[s
     return run_id
 
 
+def _validate_fault_suite(result: dict[str, Any], episode_key: str) -> str:
+    schema = result.get("schema_version")
+    if not isinstance(schema, str) or not schema:
+        raise ApiError("invalid_record", "Fault suite result is missing schema_version.", {})
+    run_id = result.get("run_id")
+    if not isinstance(run_id, str) or not run_id:
+        raise ApiError("invalid_record", "Fault suite result is missing run_id.", {})
+    if result.get("episode_key") != episode_key:
+        raise ApiError(
+            "invalid_record",
+            "Fault suite episode_key does not match the requested episode.",
+            {"episode_key": result.get("episode_key")},
+        )
+    if result.get("test_mode") != "controlled_faults":
+        raise ApiError(
+            "invalid_record",
+            "Fault suite must report test_mode='controlled_faults'.",
+            {"test_mode": result.get("test_mode")},
+        )
+    baseline = result.get("baseline_report")
+    if not isinstance(baseline, dict):
+        raise ApiError("invalid_record", "Fault suite baseline_report must be an object.", {})
+    _validate_validation_report(baseline, episode_key)
+
+    cases = result.get("cases")
+    if not isinstance(cases, list):
+        raise ApiError("invalid_record", "Fault suite 'cases' must be a list.", {})
+    derived = {"detected": 0, "missed": 0, "skipped": 0, "errors": 0}
+    outcome_key = {
+        "detected": "detected",
+        "missed": "missed",
+        "skipped": "skipped",
+        "error": "errors",
+    }
+    for index, case in enumerate(cases):
+        if not isinstance(case, dict):
+            raise ApiError(
+                "invalid_record",
+                "Each fault case must be an object.",
+                {"case_index": index},
+            )
+        for field in ("case_id", "expected_code"):
+            if not isinstance(case.get(field), str) or not case.get(field):
+                raise ApiError(
+                    "invalid_record",
+                    f"Each fault case requires a non-empty {field}.",
+                    {"case_index": index, "field": field},
+                )
+        injected = case.get("injected_sample_ids")
+        if not isinstance(injected, list) or not all(isinstance(item, str) for item in injected):
+            raise ApiError(
+                "invalid_record",
+                "Fault case injected_sample_ids must be a list of strings.",
+                {"case_index": index},
+            )
+        observed = case.get("observed_codes")
+        if not isinstance(observed, list) or not all(isinstance(item, str) for item in observed):
+            raise ApiError(
+                "invalid_record",
+                "Fault case observed_codes must be a list of strings.",
+                {"case_index": index},
+            )
+        outcome = case.get("outcome")
+        if outcome not in FAULT_OUTCOMES:
+            raise ApiError(
+                "invalid_record",
+                "Fault case has an invalid outcome.",
+                {"case_index": index, "outcome": outcome},
+            )
+        derived[outcome_key[outcome]] += 1
+        reason = case.get("reason")
+        if reason is not None and not isinstance(reason, str):
+            raise ApiError(
+                "invalid_record",
+                "Fault case 'reason' must be a string or null.",
+                {"case_index": index},
+            )
+        case_report = case.get("report")
+        if case_report is not None:
+            if not isinstance(case_report, dict):
+                raise ApiError(
+                    "invalid_record",
+                    "Fault case 'report' must be an object or null.",
+                    {"case_index": index},
+                )
+            _validate_validation_report(case_report, episode_key)
+
+    summary = result.get("summary")
+    if not isinstance(summary, dict):
+        raise ApiError("invalid_record", "Fault suite 'summary' must be an object.", {})
+    expected_summary = {
+        "eligible": derived["detected"] + derived["missed"],
+        **derived,
+    }
+    for field, expected in expected_summary.items():
+        value = summary.get(field)
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise ApiError(
+                "invalid_record",
+                f"Fault suite summary.{field} must be a non-negative integer.",
+                {"field": field},
+            )
+        if value != expected:
+            raise ApiError(
+                "invalid_record",
+                f"Fault suite summary.{field} does not match its cases.",
+                {"field": field, "reported": value, "derived": expected},
+            )
+    if result.get("training_eligible") is not False:
+        raise ApiError(
+            "invalid_record",
+            "Fault suite must report training_eligible=false.",
+            {"training_eligible": result.get("training_eligible")},
+        )
+    _assure_json_finite(result, "Fault suite result")
+    return run_id
+
+
 def _base_mime(content_type: str | None) -> str:
     if not content_type:
         return ""
@@ -481,6 +609,14 @@ def _media_id_is_safe(media_id: str) -> bool:
     if media_id in {".", ".."} or ".." in media_id.split("/"):
         return False
     return True
+
+
+def _export_id_is_safe(export_id: str) -> bool:
+    return (
+        isinstance(export_id, str)
+        and export_id not in {".", ".."}
+        and _URLSAFE_ID_RE.match(export_id) is not None
+    )
 
 
 class _RangeCorrectedFileResponse(FileResponse):
@@ -598,6 +734,7 @@ def create_app(
     pipeline: Any,
     validator: Callable[[dict, dict | None], dict] | None = None,
     harness: Callable[[dict, dict | None, list[dict] | None], dict] | None = None,
+    fault_runner: Callable[[dict, dict | None], dict] | None = None,
 ) -> FastAPI:
     """Create the local review application with injected boundaries."""
     if pipeline is None:
@@ -607,6 +744,7 @@ def create_app(
     app.state.pipeline = pipeline
     app.state.validator = validator
     app.state.harness = harness
+    app.state.fault_runner = fault_runner
 
     app.add_middleware(_AudioBodyLimitMiddleware)
 
@@ -765,6 +903,78 @@ def create_app(
         run_id = _validate_validation_report(report, episode_key)
         pipeline.save_record("validation_report", run_id, episode_key, report, 0)
         return report
+
+    @app.post("/api/episodes/{episode_key}/fault-tests")
+    async def run_fault_tests(episode_key: str, request: Request):
+        if fault_runner is None:
+            raise ApiError(
+                "unavailable",
+                "Controlled fault tests are unavailable because no fault runner was composed.",
+                {"feature": "fault_tests"},
+                503,
+            )
+        body = await _read_json_object(request)
+        config = body.get("config")
+        if config is not None and not isinstance(config, dict):
+            raise ApiError("invalid_request", "'config' must be an object or null.", {"field": "config"})
+        bundle = pipeline.get_episode(episode_key)
+        result = fault_runner(copy.deepcopy(bundle), copy.deepcopy(config))
+        if not isinstance(result, dict):
+            raise ApiError("invalid_record", "Fault runner returned a non-object result.", {})
+        _validate_fault_suite(result, episode_key)
+        return result
+
+    @app.get("/api/exports/{export_id}")
+    def reopen_export(export_id: str):
+        if not _export_id_is_safe(export_id):
+            raise ApiError(
+                "invalid_record",
+                "export_id must be a URL-safe identifier.",
+                {"export_id": export_id},
+            )
+        result = pipeline.reopen_export(export_id)
+        if not isinstance(result, dict):
+            raise ApiError("invalid_record", "Reopened export must be an object.", {})
+        manifest = result.get("manifest")
+        records = result.get("records")
+        assets = result.get("assets")
+        if not isinstance(manifest, dict) or not isinstance(records, list) or not isinstance(assets, list):
+            raise ApiError(
+                "invalid_record",
+                "Reopened export must contain manifest, records, and assets.",
+                {},
+            )
+        manifest_schema = manifest.get("schema_version")
+        if not isinstance(manifest_schema, str) or not manifest_schema:
+            raise ApiError("invalid_record", "Reopened manifest is missing schema_version.", {})
+        if manifest.get("export_id") != export_id:
+            raise ApiError(
+                "invalid_record",
+                "Reopened manifest export_id does not match the request.",
+                {"export_id": manifest.get("export_id")},
+            )
+        for index, record in enumerate(records):
+            if (
+                not isinstance(record, dict)
+                or not isinstance(record.get("kind"), str)
+                or not isinstance(record.get("record_id"), str)
+                or isinstance(record.get("revision"), bool)
+                or not isinstance(record.get("revision"), int)
+            ):
+                raise ApiError(
+                    "invalid_record",
+                    "Reopened records must contain kind, record_id, and integer revision.",
+                    {"record_index": index},
+                )
+        for index, asset in enumerate(assets):
+            if not isinstance(asset, dict) or not isinstance(asset.get("media_id"), str):
+                raise ApiError(
+                    "invalid_record",
+                    "Reopened assets must contain a media_id.",
+                    {"asset_index": index},
+                )
+        _assure_json_finite(result, "Reopened export")
+        return _scrub_export(result)
 
     @app.post("/api/episodes/{episode_key}/export-preview")
     async def export_preview(episode_key: str, request: Request):

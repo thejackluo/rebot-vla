@@ -28,7 +28,7 @@ SIBLING_DIRS = {
     "harness": "04_vla_harness",
 }
 
-SOURCE_KINDS = {"lerobot", "collector_csv", "video_only", "fixture"}
+SOURCE_KINDS = {"lerobot", "collector_csv", "simulation_export", "video_only", "fixture"}
 SOURCE_POPULATIONS = {"physical", "simulation", "synthetic_fixture", "mixed", "unknown"}
 SOURCE_PERMISSIONS = {"unverified", "permitted", "restricted"}
 
@@ -193,11 +193,95 @@ def _import_optional(root: Path, module_name: str, attribute: str, feature: str)
         return None
 
 
+def _demo_media_summary(media_id: str, resolved: Any) -> str | None:
+    if not isinstance(resolved, dict):
+        return f"{media_id}: resolver did not return an object"
+    path = resolved.get("path")
+    if not path:
+        return f"{media_id}: resolver did not return a path"
+    try:
+        candidate = Path(path)
+        if not candidate.is_file():
+            return f"{media_id}: resolved file does not exist"
+        if candidate.stat().st_size <= 0:
+            return f"{media_id}: resolved file is empty"
+    except OSError as exc:
+        return f"{media_id}: resolved file is unreadable ({exc})"
+    return None
+
+
+def _validate_demo_source(pipeline: Any) -> None:
+    """Require a physical public episode with two usable registered cameras."""
+    try:
+        episodes = pipeline.list_episodes()
+    except Exception as exc:  # noqa: BLE001 - startup must explain the failure
+        raise StartupError(f"Could not list episodes for --demo: {exc}") from exc
+    if not isinstance(episodes, list) or not episodes:
+        raise StartupError(
+            "--demo requires a registered source with at least one episode. "
+            "Prepare the pinned public source with: "
+            "python 01_data_pipeline/run.py prepare-demo "
+            "--data-root local_data/so101_real_manual --sources-out local_data/demo-sources.json"
+        )
+
+    problems: list[str] = []
+    for summary in episodes:
+        episode_key = summary.get("episode_key") if isinstance(summary, dict) else None
+        if not isinstance(episode_key, str) or not episode_key:
+            continue
+        try:
+            bundle = pipeline.get_episode(episode_key)
+        except Exception as exc:  # noqa: BLE001 - report actionable source failure
+            problems.append(f"{episode_key}: could not load episode ({exc})")
+            continue
+        source = bundle.get("source") if isinstance(bundle, dict) else None
+        population = source.get("population") if isinstance(source, dict) else None
+        if population != "physical":
+            problems.append(f"{episode_key}: population is {population!r}, not 'physical'")
+            continue
+        cameras = bundle.get("cameras") if isinstance(bundle, dict) else None
+        media_ids = sorted(
+            {
+                camera["media_id"]
+                for camera in (cameras or [])
+                if isinstance(camera, dict)
+                and camera.get("availability") == "available"
+                and isinstance(camera.get("media_id"), str)
+                and camera["media_id"]
+            }
+        )
+        if len(media_ids) < 2:
+            problems.append(f"{episode_key}: fewer than two available camera media IDs")
+            continue
+        media_problems = []
+        for media_id in media_ids:
+            try:
+                media_problems.append(_demo_media_summary(media_id, pipeline.resolve_media(media_id)))
+            except Exception as exc:  # noqa: BLE001 - report actionable media failure
+                media_problems.append(f"{media_id}: could not resolve ({exc})")
+        media_problems = [problem for problem in media_problems if problem]
+        if media_problems:
+            problems.extend(f"{episode_key}: {problem}" for problem in media_problems)
+            continue
+        return
+
+    detail = f" Problems found: {'; '.join(problems[:6])}." if problems else ""
+    raise StartupError(
+        "--demo requires a physical public source whose episodes expose at least two "
+        "available, non-empty registered camera media files. "
+        "Prepare the pinned public source with: "
+        "python 01_data_pipeline/run.py prepare-demo "
+        "--data-root local_data/so101_real_manual --sources-out local_data/demo-sources.json."
+        + detail
+    )
+
+
 def compose(
     sources: list[dict[str, Any]],
     workspace: str | Path,
     repo_root: str | Path | None = None,
-) -> tuple[Any, Any, Any]:
+    demo: bool = False,
+) -> tuple[Any, Any, Any, Any]:
     """Resolve siblings, construct the pipeline, and return injected services."""
     roots = resolve_sibling_roots(repo_root)
     for path in roots.values():
@@ -207,9 +291,30 @@ def compose(
     validator = _import_optional(
         roots["validator"], "data_checker.validation", "validate_episode", "Validation checker"
     )
+    fault_runner = _import_optional(
+        roots["validator"], "data_checker.validation", "run_fault_suite", "Controlled fault runner"
+    )
     harness = _import_optional(
         roots["harness"], "vla_harness.service", "run_harness", "Mock harness"
     )
+
+    if demo:
+        missing = [
+            name
+            for name, service in (
+                ("validation checker (data_checker.validation.validate_episode)", validator),
+                ("controlled fault runner (data_checker.validation.run_fault_suite)", fault_runner),
+                ("mock harness (vla_harness.service.run_harness)", harness),
+            )
+            if service is None
+        ]
+        if missing:
+            raise StartupError(
+                "--demo requires the real composed services; missing: "
+                + "; ".join(missing)
+                + ". Ensure 03_validation_harness and 04_vla_harness are present, "
+                "or run without --demo for partial development mode."
+            )
 
     workspace_path = Path(workspace)
     try:
@@ -221,7 +326,10 @@ def compose(
         pipeline = PipelineService(workspace_path, sources)
     except Exception as exc:  # noqa: BLE001 - startup must explain composition failure
         raise StartupError(f"Could not initialize PipelineService: {exc}") from exc
-    return pipeline, validator, harness
+
+    if demo:
+        _validate_demo_source(pipeline)
+    return pipeline, validator, harness, fault_runner
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -230,6 +338,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--workspace", required=True, help="Local writable workspace directory.")
     parser.add_argument("--port", type=int, default=8765, help="Loopback HTTP port (default: 8765).")
     parser.add_argument("--host", default="127.0.0.1", help="Loopback host (default: 127.0.0.1).")
+    parser.add_argument(
+        "--demo",
+        action="store_true",
+        help="Require the real pipeline, checker, fault runner, harness, and public camera media.",
+    )
     args = parser.parse_args(argv)
     if args.host not in {"127.0.0.1", "localhost", "::1"}:
         parser.error("--host must be a loopback address (127.0.0.1, localhost, or ::1).")
@@ -243,7 +356,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     try:
         sources = load_sources(args.sources)
-        pipeline, validator, harness = compose(sources, args.workspace)
+        pipeline, validator, harness, fault_runner = compose(
+            sources, args.workspace, demo=args.demo
+        )
     except StartupError as exc:
         print(f"episode-review startup error: {exc}", file=sys.stderr)
         return 2
@@ -251,7 +366,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         from episode_review import create_app
 
-        app = create_app(pipeline, validator=validator, harness=harness)
+        app = create_app(
+            pipeline, validator=validator, harness=harness, fault_runner=fault_runner
+        )
 
         import uvicorn
     except Exception as exc:  # noqa: BLE001 - startup must fail clearly

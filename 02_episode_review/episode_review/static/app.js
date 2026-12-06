@@ -51,6 +51,9 @@
     loadGeneration: 0,
     lastExport: null,
     lastHarness: null,
+    faultResult: null,
+    reopenedExport: null,
+    exportIds: [],
   };
 
   const PHASE_ORDER = ["approach", "grasp", "lift", "transport", "place", "release", "retreat", "recover", "other"];
@@ -233,6 +236,9 @@
       state.findings = [];
       state.lastExport = null;
       state.lastHarness = null;
+      state.faultResult = null;
+      state.reopenedExport = null;
+      $("export-id-input").value = "";
       state.errorDirty = false;
       state.instruction = buildInstructionDraft(bundle, records);
       state.label = emptyLabelDraft();
@@ -264,6 +270,18 @@
       (item) => item.kind === "annotation" && item.payload?.annotation_kind === "instruction",
     );
     const text = record ? record.payload.text : task.text || "";
+    const taskId =
+      record?.payload?.task_id ||
+      task.task_id ||
+      `project-task-${safeId(bundle.episode_key)}`;
+    const instructionId =
+      record?.payload?.instruction_id ||
+      task.instruction_id ||
+      `${taskId}-instruction`;
+    const instructionRevision =
+      record?.payload?.instruction_revision ??
+      task.instruction_revision ??
+      1;
     return {
       recordId: record ? record.record_id : `ann-instruction-${safeId(task.instruction_id || bundle.episode_key)}`,
       revision: record ? record.revision : 0,
@@ -272,9 +290,19 @@
       savedPayload: record ? deepCopy(record.payload) : null,
       author: record?.payload?.author || "local-reviewer",
       reviewer: record?.payload?.reviewer || null,
-      instructionRevision: record?.payload?.instruction_revision ?? task.instruction_revision ?? null,
+      taskId,
+      instructionId,
+      instructionRevision,
       dirty: false,
     };
+  }
+
+  function projectTaskIdValue() {
+    return ($("project-task-id")?.value || "").trim() || null;
+  }
+
+  function projectInstructionIdValue() {
+    return ($("project-instruction-id")?.value || "").trim() || null;
   }
 
   function emptyLabelDraft() {
@@ -294,11 +322,12 @@
       phase: kind === "action_segment" ? $("label-phase").value || null : null,
       meaning: $("label-meaning").value || null,
       outcome: $("label-outcome").value || "unknown",
-      task_id: saved.task_id ?? task.task_id ?? null,
-      instruction_id: saved.instruction_id ?? task.instruction_id ?? null,
+      task_id: projectTaskIdValue() ?? saved.task_id ?? task.task_id ?? null,
+      instruction_id:
+        projectInstructionIdValue() ?? saved.instruction_id ?? task.instruction_id ?? null,
       instruction_revision:
-        saved.instruction_revision ??
         state.instruction?.instructionRevision ??
+        saved.instruction_revision ??
         task.instruction_revision ??
         null,
       audio_ref: state.audio.mediaId || null,
@@ -343,19 +372,83 @@
   // ---------------------------------------------------------------- rendering
   function renderAll() {
     renderMeta();
+    renderSimulationMeta();
     renderCameras();
     renderInstruction();
+    renderIdentity();
     renderLabels();
+    renderLabelState();
     renderErrors();
     renderValidation();
+    renderFaultResult(state.faultResult);
     renderExportResult(state.lastExport, Boolean(state.lastExport?.export_id));
+    renderReopenedExport(state.reopenedExport);
     renderHarnessOptions();
     renderHarnessResult(state.lastHarness);
     $("export-status").textContent = "No export preview or export in this session.";
+    $("reopen-status").textContent = "No archived export reopened in this session.";
     $("harness-status").textContent = "No mock harness run in this session.";
     renderDirtyUi();
     drawTraces();
     updateTransport();
+  }
+
+  function renderSimulationMeta() {
+    const container = $("simulation-meta");
+    const bundle = state.bundle;
+    if (!bundle) {
+      container.innerHTML = "";
+      return;
+    }
+    const source = bundle.source || {};
+    const simulation = bundle.simulation;
+    const rows = [["population", source.population ?? "unknown"]];
+    if (simulation && typeof simulation === "object") {
+      rows.push(
+        ["simulation_id", simulation.simulation_id],
+        ["revision", simulation.revision],
+        ["execution_kind", simulation.execution_kind],
+        ["seed", simulation.seed],
+      );
+      const engine = simulation.engine;
+      if (engine && typeof engine === "object") {
+        rows.push(["engine", [engine.name, engine.version].filter(Boolean).join(" ")]);
+      }
+      const model = simulation.model;
+      if (model && typeof model === "object") {
+        rows.push(["model", model.robot_type]);
+      }
+      const control = simulation.control;
+      if (control && typeof control === "object") {
+        rows.push(["control", control.method]);
+      }
+      const clock = simulation.clock;
+      if (clock && typeof clock === "object") {
+        rows.push(["clock", clock.id]);
+      }
+    } else {
+      rows.push(["provenance", "no simulation metadata supplied"]);
+    }
+    container.innerHTML = rows
+      .map(([key, value]) => `<dt>${esc(key)}</dt><dd>${esc(value ?? "unknown")}</dd>`)
+      .join("");
+  }
+
+  function renderIdentity() {
+    const draft = state.instruction;
+    if (!draft) return;
+    const taskInput = $("project-task-id");
+    const instructionInput = $("project-instruction-id");
+    if (document.activeElement !== taskInput) taskInput.value = draft.taskId || "";
+    if (document.activeElement !== instructionInput) instructionInput.value = draft.instructionId || "";
+    const publisherTask = state.bundle?.task?.task_id;
+    const note = publisherTask
+      ? `Publisher task_id: ${publisherTask}. Project identity is used for harness binding and annotation semantics.`
+      : "Publisher task_id is null. Confirm the project task/instruction identity used by records and mock-harness binding.";
+    $("identity-note").textContent = note;
+    $("harness-identity-note").textContent = draft.taskId
+      ? `Harness request task_id: ${draft.taskId}; instruction_id: ${draft.instructionId || "not set"}.`
+      : "A project task ID is required before submitting a mock harness request.";
   }
 
   function renderMeta() {
@@ -583,6 +676,7 @@
       parts.push("Draft differs from the saved content. Saving creates a new revision and invalidates approval; approve only after an unchanged save.");
     }
     $("instruction-state").textContent = parts.join(" ");
+    renderIdentity();
     renderDirtyUi();
   }
 
@@ -617,6 +711,130 @@
       .join("");
   }
 
+  function renderLabelValidity() {
+    const box = $("label-validity");
+    if (!box) return;
+    const label = state.label;
+    const bundle = state.bundle;
+    if (!bundle) {
+      box.innerHTML = '<div class="hint">Open an episode to inspect label validity.</div>';
+      return;
+    }
+    const saved = label?.saved || null;
+    const draftStart = num($("label-start").value);
+    const draftEnd = num($("label-end").value);
+    const duration = state.duration;
+    const intervalBounded =
+      draftStart !== null &&
+      draftEnd !== null &&
+      duration !== null &&
+      draftStart >= 0 &&
+      draftStart < draftEnd &&
+      draftEnd <= duration;
+    const intervalText = saved?.interval
+      ? `saved ${fmt(saved.interval.start_s, 3)}-${fmt(saved.interval.end_s, 3)} s`
+      : draftStart !== null || draftEnd !== null
+        ? `draft ${fmt(draftStart, 3)}-${fmt(draftEnd, 3)} s`
+        : "no interval";
+    const intervalClass = saved
+      ? "approved"
+      : intervalBounded
+        ? "approved"
+        : draftStart !== null || draftEnd !== null
+          ? "rejected"
+          : "unreviewed";
+    const intervalDetail = saved
+      ? `Stored by the pipeline within 0-${fmt(duration, 3)} s.`
+      : duration === null
+        ? "Unknown duration blocks timed approval until the interval can be bounded."
+        : intervalBounded
+          ? "Draft interval is bounded; the pipeline enforces it on save."
+          : `A save will be rejected unless 0 <= start < end <= ${fmt(duration, 3)} s.`;
+
+    const rows = [
+      {
+        name: "Interval bounds",
+        state: intervalText,
+        cls: intervalClass,
+        detail: intervalDetail,
+      },
+      {
+        name: "Revision / approval",
+        state: saved ? `revision ${label.revision} · ${saved.review_state}` : "not saved (revision 0)",
+        cls: saved ? reviewClass(saved.review_state) : "unreviewed",
+        detail: saved
+          ? saved.reviewer
+            ? `Approved/reviewed by ${saved.reviewer}; semantic edits require a new unreviewed revision and separate reapproval.`
+            : "Unreviewed content; approval is a separate unchanged save with a reviewer."
+          : "Saving creates an unreviewed record; approval is a separate unchanged save.",
+      },
+      {
+        name: "Linked audio",
+        state: state.audio.mediaId
+          ? `media ${state.audio.mediaId}`
+          : state.audio.blob
+            ? "recorded clip pending upload"
+            : "not linked",
+        cls: state.audio.mediaId || state.audio.blob ? "approved" : "unreviewed",
+        detail: "Audio is post-hoc contextual media; it is not transcribed or treated as ground truth.",
+      },
+    ];
+
+    const exportResult = state.lastExport;
+    let exportState = "no export preview";
+    let exportClass = "unreviewed";
+    let exportDetail = "Run Preview/Export to see pipeline eligibility for the saved revision.";
+    if (exportResult) {
+      if (!saved) {
+        exportState = "unsaved label";
+        exportDetail = "Save and approve the label before it can appear in an annotation export.";
+      } else {
+        const included = (exportResult.included_records || []).some(
+          (item) =>
+            item.kind === "annotation" &&
+            item.record_id === label.recordId &&
+            item.revision === saved.revision,
+        );
+        const excluded = (exportResult.excluded_records || []).find(
+          (item) =>
+            item.kind === "annotation" &&
+            item.record_id === label.recordId &&
+            item.revision === saved.revision,
+        );
+        if (included) {
+          exportState = "included in latest preview";
+          exportClass = "approved";
+          exportDetail = "Exact saved revision is selected by the pipeline for this purpose.";
+        } else if (excluded) {
+          exportState = "excluded by pipeline";
+          exportClass = "rejected";
+          exportDetail = (excluded.reasons || [])
+            .map((reason) => `${reason.code}: ${reason.message}`)
+            .join("; ");
+        } else {
+          exportState = "not referenced by latest preview";
+          exportDetail = "The latest preview was for another purpose or revision.";
+        }
+      }
+    }
+    rows.push({
+      name: "Export eligibility",
+      state: exportState,
+      cls: exportClass,
+      detail: exportDetail,
+    });
+
+    box.innerHTML = rows
+      .map(
+        (row) => `
+        <div class="list-item ${esc(row.cls)}">
+          <div class="top"><span class="title">${esc(row.name)}</span><span class="sub">${esc(row.state)}</span></div>
+          <div class="sub">${esc(row.detail)}</div>
+        </div>`,
+      )
+      .join("");
+  }
+
   function renderLabelState() {
     const label = state.label;
     if (!label) return;
@@ -632,6 +850,7 @@
     if (hasLabelChanges()) parts.push("Draft differs; the next save invalidates approval. Approve only after an unchanged save.");
     if (state.audio.dirty) parts.push("A new voice clip will be uploaded before the label record is saved.");
     $("label-state").textContent = parts.join(" ");
+    renderLabelValidity();
     renderDirtyUi();
   }
 
@@ -803,11 +1022,16 @@
     const instruction = state.instruction;
     if (instruction) {
       const currentText = $("instruction-text").value.trim();
+      const savedPayload = instruction.savedPayload || {};
+      const identityChanged =
+        (projectTaskIdValue() ?? null) !== (savedPayload.task_id ?? null) ||
+        (projectInstructionIdValue() ?? null) !== (savedPayload.instruction_id ?? null);
+      const instructionChanged = currentText !== instruction.savedText || identityChanged;
       const approvedUnchanged =
-        instruction.savedPayload?.review_state === "approved" && currentText === instruction.savedText;
-      $("save-instruction").disabled = instruction.revision > 0 && currentText === instruction.savedText;
+        instruction.savedPayload?.review_state === "approved" && !instructionChanged;
+      $("save-instruction").disabled = instruction.revision > 0 && !instructionChanged;
       $("approve-instruction").disabled =
-        instruction.revision === 0 || currentText !== instruction.savedText || approvedUnchanged;
+        instruction.revision === 0 || instructionChanged || approvedUnchanged;
     }
     const label = state.label;
     if (label) {
@@ -1314,7 +1538,7 @@
     state.label.dirty = true;
     updateAudioUi();
     renderLabelState();
-    updateDirtyUi();
+    renderDirtyUi();
   }
 
   function listenAudio() {
@@ -1480,11 +1704,28 @@
       setMessage("Instruction text cannot be empty.", "error");
       return false;
     }
+    const task = state.bundle.task || {};
+    const taskId = projectTaskIdValue() || draft.taskId || task.task_id || null;
+    const instructionId = projectInstructionIdValue() || draft.instructionId || task.instruction_id || null;
+    if (!taskId || !instructionId) {
+      setMessage("Confirm a nonempty project task ID and project instruction ID before saving the instruction.", "error");
+      return false;
+    }
+    const instructionRevision =
+      Number.isInteger(draft.instructionRevision) && draft.instructionRevision >= 1
+        ? draft.instructionRevision
+        : Number.isInteger(task.instruction_revision) && task.instruction_revision >= 1
+          ? task.instruction_revision
+          : 1;
+    const saved = draft.savedPayload || {};
+    const identityChanged =
+      (taskId ?? null) !== (saved.task_id ?? null) ||
+      (instructionId ?? null) !== (saved.instruction_id ?? null);
     if (approve && !reviewer) {
       setMessage("A nonempty reviewer is required to approve.", "error");
       return false;
     }
-    if (!approve && draft.revision > 0 && text === draft.savedText) {
+    if (!approve && draft.revision > 0 && text === draft.savedText && !identityChanged) {
       setMessage("No instruction changes to save.", "warn");
       return false;
     }
@@ -1492,11 +1733,10 @@
       setMessage("Save the instruction draft first; approval is a separate save.", "warn");
       return false;
     }
-    if (approve && draft.dirty) {
+    if (approve && (draft.dirty || identityChanged)) {
       setMessage("Save the changed content first, then approve the unchanged revision in a separate save.", "warn");
       return false;
     }
-    const task = state.bundle.task || {};
     const payload = {
       annotation_kind: "instruction",
       interval: null,
@@ -1504,9 +1744,9 @@
       phase: null,
       meaning: "intended",
       outcome: "unknown",
-      task_id: task.task_id ?? null,
-      instruction_id: task.instruction_id ?? null,
-      instruction_revision: draft.instructionRevision ?? task.instruction_revision ?? null,
+      task_id: taskId,
+      instruction_id: instructionId,
+      instruction_revision: instructionRevision,
       audio_ref: null,
       capture_context: "post_hoc",
       review_state: approve ? "approved" : "unreviewed",
@@ -1523,11 +1763,14 @@
       draft.savedPayload = deepCopy(record.payload);
       draft.author = record.payload.author;
       draft.reviewer = record.payload.reviewer;
-      draft.instructionRevision = record.payload.instruction_revision;
+      draft.taskId = record.payload.task_id || taskId;
+      draft.instructionId = record.payload.instruction_id || instructionId;
+      draft.instructionRevision = record.payload.instruction_revision ?? instructionRevision;
       draft.dirty = false;
       replaceRecord(record);
       clearConflict();
       renderInstruction();
+      renderIdentity();
       renderHarnessOptions();
       setMessage(`Instruction saved at revision ${record.revision} (${record.payload.review_state}).`, "good");
       return true;
@@ -1565,7 +1808,7 @@
     $("label-reviewer").value = "";
     resetAudio();
     renderLabelState();
-    updateDirtyUi();
+    renderDirtyUi();
   }
 
   function loadLabel(recordId, force = false) {
@@ -1603,14 +1846,30 @@
     }
     updateAudioUi();
     renderLabelState();
-    updateDirtyUi();
+    renderDirtyUi();
   }
 
   function markLabelDirty() {
     if (!state.label) state.label = emptyLabelDraft();
     state.label.dirty = true;
     renderLabelState();
-    updateDirtyUi();
+    renderDirtyUi();
+  }
+
+  function markIdentityDirty() {
+    if (!state.instruction) return;
+    state.instruction.taskId = projectTaskIdValue() || "";
+    state.instruction.instructionId = projectInstructionIdValue() || "";
+    const saved = state.instruction.savedPayload || {};
+    const identityChanged =
+      (state.instruction.taskId || null) !== (saved.task_id ?? null) ||
+      (state.instruction.instructionId || null) !== (saved.instruction_id ?? null);
+    const textChanged = $("instruction-text").value.trim() !== state.instruction.savedText;
+    state.instruction.dirty = identityChanged || textChanged;
+    if (state.label) state.label.dirty = hasLabelChanges();
+    renderInstruction();
+    renderLabelState();
+    renderDirtyUi();
   }
 
   function validateInterval(start, end) {
@@ -1782,7 +2041,7 @@
       state.errorRecordId = null;
       resetErrorForm();
       renderErrors();
-      updateDirtyUi();
+      renderDirtyUi();
       $("error-status").textContent = "Error event saved.";
       setMessage("Human task-error event saved separately from automated findings.", "good");
       return true;
@@ -1834,7 +2093,7 @@
       state.findingDirty = false;
       $("finding-status").textContent = `Disposition saved at revision ${record.revision}.`;
       renderValidation();
-      updateDirtyUi();
+      renderDirtyUi();
       setMessage("Finding disposition saved separately from human task-error records.", "good");
       return true;
     } catch (error) {
@@ -1964,6 +2223,108 @@
     }
   }
 
+  // ---------------------------------------------------------------- faults
+  function renderFaultResult(result) {
+    const summary = $("fault-summary");
+    const casesBox = $("fault-cases");
+    const badge = $("fault-injected-badge");
+    const download = $("download-faults");
+    if (!result) {
+      summary.innerHTML = "";
+      casesBox.innerHTML = "";
+      badge.classList.add("hidden");
+      download.disabled = true;
+      return;
+    }
+    badge.classList.remove("hidden");
+    download.disabled = false;
+    const counts = result.summary || {};
+    summary.innerHTML = `
+      <p><strong>Controlled faults on injected deep copies.</strong> The source recording is unchanged; a detection does not mean public footage is corrupt.</p>
+      <table>
+        <thead><tr><th>Eligible</th><th>Detected</th><th>Missed</th><th>Skipped</th><th>Errors</th></tr></thead>
+        <tbody><tr>
+          <td>${esc(counts.eligible ?? 0)}</td><td>${esc(counts.detected ?? 0)}</td>
+          <td>${esc(counts.missed ?? 0)}</td><td>${esc(counts.skipped ?? 0)}</td>
+          <td>${esc(counts.errors ?? 0)}</td>
+        </tr></tbody>
+      </table>`;
+    const cases = Array.isArray(result.cases) ? result.cases : [];
+    casesBox.innerHTML = cases
+      .map((item) => {
+        const outcome = String(item.outcome || "skipped");
+        const cls =
+          outcome === "detected"
+            ? "approved"
+            : outcome === "missed" || outcome === "error"
+              ? "rejected"
+              : "unreviewed";
+        const observed = Array.isArray(item.observed_codes) ? item.observed_codes : [];
+        const injected = Array.isArray(item.injected_sample_ids) ? item.injected_sample_ids : [];
+        return `
+          <div class="list-item ${cls}">
+            <div class="top"><span class="title">${esc(item.case_id)} · ${esc(outcome)}</span><span class="sub">expected ${esc(item.expected_code)}</span></div>
+            <div>observed: ${esc(observed.join(", ") || "none")}</div>
+            <div class="sub">injected samples: ${esc(injected.join(", ") || "none")} · ${esc(item.reason || "")}</div>
+          </div>`;
+      })
+      .join("");
+  }
+
+  async function runFaultTests() {
+    if (!requireEpisode("fault-status")) return;
+    const raw = $("fault-config").value.trim();
+    let config = null;
+    if (raw) {
+      try {
+        config = JSON.parse(raw);
+      } catch (error) {
+        $("fault-status").textContent = `Fault config JSON is invalid: ${error.message}`;
+        return;
+      }
+      if (config === null || typeof config !== "object" || Array.isArray(config)) {
+        $("fault-status").textContent = "Fault config must be a JSON object.";
+        return;
+      }
+    }
+    const generation = state.loadGeneration;
+    const key = state.episodeKey;
+    $("fault-status").textContent = "Running controlled faults on deep copies…";
+    try {
+      const result = await API.post(episodePathFor(key, "/fault-tests"), { config });
+      if (generation !== state.loadGeneration || key !== state.episodeKey) return;
+      state.faultResult = result;
+      renderFaultResult(result);
+      $("fault-status").textContent =
+        "Controlled fault suite completed on injected copies. Original source files and public footage are unchanged.";
+    } catch (error) {
+      if (generation !== state.loadGeneration || key !== state.episodeKey) return;
+      if (error.status === 503) {
+        $("fault-status").textContent =
+          "Controlled fault tests are unavailable (503): no fault runner was composed. Review and export remain usable.";
+      } else {
+        $("fault-status").textContent = `Fault suite failed (${error.status || "network"}): ${error.message}`;
+      }
+    }
+  }
+
+  function downloadJson(filename, value) {
+    const blob = new Blob([JSON.stringify(value, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+
+  function downloadFaultEvidence() {
+    if (!state.faultResult) return;
+    downloadJson(`fault-evidence-${safeId(state.faultResult.run_id)}.json`, state.faultResult);
+  }
+
   // ---------------------------------------------------------------- export
   function renderExportResult(result, isExport) {
     const box = $("export-result");
@@ -2024,6 +2385,115 @@
       }`;
   }
 
+  function renderExportOptions() {
+    const list = $("export-id-options");
+    list.innerHTML = state.exportIds
+      .map((exportId) => `<option value="${esc(exportId)}"></option>`)
+      .join("");
+  }
+
+  function rememberExportId(exportId) {
+    if (!exportId) return;
+    if (!state.exportIds.includes(exportId)) state.exportIds.unshift(exportId);
+    state.exportIds = state.exportIds.slice(0, 20);
+    renderExportOptions();
+    $("export-id-input").value = exportId;
+  }
+
+  function renderReopenedExport(result) {
+    const box = $("reopen-result");
+    const manifestButton = $("download-reopen-manifest");
+    const recordsButton = $("download-reopen-records");
+    if (!result) {
+      box.innerHTML = "";
+      manifestButton.disabled = true;
+      recordsButton.disabled = true;
+      return;
+    }
+    const manifest = result.manifest || {};
+    const records = Array.isArray(result.records) ? result.records : [];
+    const assets = Array.isArray(result.assets) ? result.assets : [];
+    const included = Array.isArray(manifest.included_records) ? manifest.included_records : [];
+    manifestButton.disabled = false;
+    recordsButton.disabled = false;
+    box.innerHTML = `
+      <p>Archived export <span class="mono">${esc(manifest.export_id)}</span> · purpose ${esc(manifest.purpose)} · episode ${esc(manifest.episode_key)}.
+      Archived revisions do not change when the active annotation moves on.</p>
+      <h3>Archived record revisions</h3>
+      ${
+        records.length
+          ? `<table><thead><tr><th>Kind</th><th>Record ID</th><th>Revision</th><th>Review</th></tr></thead><tbody>${records
+              .map(
+                (record) =>
+                  `<tr><td>${esc(record.kind)}</td><td class="mono">${esc(record.record_id)}</td><td>${esc(record.revision)}</td><td>${esc(record.payload?.review_state || record.payload?.test_mode || "n/a")}</td></tr>`,
+              )
+              .join("")}</tbody></table>`
+          : '<p class="hint">No archived records in this export.</p>'
+      }
+      <h3>Included references</h3>
+      ${
+        included.length
+          ? `<table><thead><tr><th>Kind</th><th>Record ID</th><th>Revision</th></tr></thead><tbody>${included
+              .map((item) => `<tr><td>${esc(item.kind)}</td><td class="mono">${esc(item.record_id)}</td><td>${esc(item.revision)}</td></tr>`)
+              .join("")}</tbody></table>`
+          : '<p class="hint">No included references.</p>'
+      }
+      <h3>Assets</h3>
+      ${
+        assets.length
+          ? `<table><thead><tr><th>Media ID</th><th>Role</th><th>Availability</th></tr></thead><tbody>${assets
+              .map((asset) => `<tr><td class="mono">${esc(asset.media_id)}</td><td>${esc(asset.role)}</td><td>${esc(asset.availability)}</td></tr>`)
+              .join("")}</tbody></table>`
+          : '<p class="hint">No assets reported.</p>'
+      }
+      <p class="hint">Filesystem paths are hidden by the HTTP boundary; retrieve the manifest through its registered media ID.</p>`;
+  }
+
+  async function reopenExport() {
+    if (!requireEpisode("reopen-status")) return;
+    const exportId = $("export-id-input").value.trim();
+    if (!exportId) {
+      $("reopen-status").textContent = "Enter an export ID to reopen.";
+      return;
+    }
+    const generation = state.loadGeneration;
+    const key = state.episodeKey;
+    $("reopen-status").textContent = "Reopening archived export…";
+    try {
+      const result = await API.get(`/api/exports/${encodeURIComponent(exportId)}`);
+      if (generation !== state.loadGeneration || key !== state.episodeKey) return;
+      state.reopenedExport = result;
+      rememberExportId(exportId);
+      renderReopenedExport(result);
+      $("reopen-status").textContent =
+        "Archived export reopened. It reflects the exact record revisions selected when the export was written.";
+    } catch (error) {
+      if (generation !== state.loadGeneration || key !== state.episodeKey) return;
+      if (error.status === 404) {
+        $("reopen-status").textContent = "No export with that ID is registered in this workspace.";
+      } else if (error.status === 422) {
+        $("reopen-status").textContent = `Export ID is not a valid identifier: ${error.message}`;
+      } else {
+        $("reopen-status").textContent = `Reopen failed (${error.status || "network"}): ${error.message}`;
+      }
+    }
+  }
+
+  function downloadReopenedManifest() {
+    if (!state.reopenedExport) return;
+    const manifest = state.reopenedExport.manifest || {};
+    downloadJson(`manifest-${safeId(manifest.export_id)}.json`, manifest);
+  }
+
+  function downloadReopenedRecords() {
+    if (!state.reopenedExport) return;
+    const manifest = state.reopenedExport.manifest || {};
+    downloadJson(`archived-records-${safeId(manifest.export_id)}.json`, {
+      export_id: manifest.export_id,
+      records: state.reopenedExport.records || [],
+    });
+  }
+
   async function previewExport() {
     if (!requireEpisode("export-status")) return;
     const generation = state.loadGeneration;
@@ -2053,6 +2523,7 @@
       if (generation !== state.loadGeneration || key !== state.episodeKey) return;
       state.lastExport = result;
       renderExportResult(result, true);
+      if (result.export_id) rememberExportId(result.export_id);
       $("export-status").textContent = "Export saved locally. It is not a claim of training readiness.";
     } catch (error) {
       if (generation !== state.loadGeneration || key !== state.episodeKey) return;
@@ -2096,9 +2567,15 @@
         record.payload?.review_state === "approved",
     );
     const task = state.bundle.task || {};
-    if (typeof task.task_id !== "string" || !task.task_id) {
+    const projectTaskId =
+      projectTaskIdValue() ||
+      approved?.payload?.task_id ||
+      state.instruction?.taskId ||
+      task.task_id ||
+      null;
+    if (!projectTaskId) {
       $("harness-status").textContent =
-        "This episode has no task_id, so a harness request cannot carry verified task context.";
+        "Confirm a project task ID before submitting a mock harness request. The publisher task_id may be null.";
       return;
     }
     let instructionRef = null;
@@ -2108,21 +2585,23 @@
         $("harness-status").textContent = "The selected instruction is not an approved annotation revision.";
         return;
       }
+      const instructionId = approved.payload.instruction_id || projectInstructionIdValue();
+      const instructionRevision = approved.payload.instruction_revision;
       if (
-        typeof approved.payload.instruction_id !== "string" ||
-        !approved.payload.instruction_id ||
-        !Number.isInteger(approved.payload.instruction_revision) ||
-        approved.payload.instruction_revision < 1
+        typeof instructionId !== "string" ||
+        !instructionId ||
+        !Number.isInteger(instructionRevision) ||
+        instructionRevision < 1
       ) {
         $("harness-status").textContent =
-          "This approved instruction has no bindable semantic instruction reference. Use standalone mock planning or update the instruction metadata.";
+          "This approved instruction has no bindable semantic instruction reference. Save and approve it with the project instruction ID first.";
         return;
       }
       instructionRef = {
         record_id: approved.record_id,
         revision: approved.revision,
-        instruction_id: approved.payload.instruction_id,
-        instruction_revision: approved.payload.instruction_revision,
+        instruction_id: instructionId,
+        instruction_revision: instructionRevision,
       };
       prompt = approved.payload.text;
     }
@@ -2131,7 +2610,7 @@
       run_id: nowId("harness"),
       mode: "mock",
       prompt,
-      task_id: task.task_id ?? null,
+      task_id: projectTaskId,
       instruction_ref: instructionRef,
     };
     $("harness-status").textContent = "Submitting mock harness request…";
@@ -2231,7 +2710,7 @@
     $("finding-decision").value = "accepted";
     $("finding-note").value = "";
     clearConflict();
-    updateDirtyUi();
+    renderDirtyUi();
   }
 
   // ---------------------------------------------------------------- events
@@ -2271,6 +2750,9 @@
     });
     $("save-instruction").addEventListener("click", () => saveInstruction(false));
     $("approve-instruction").addEventListener("click", () => saveInstruction(true));
+    ["project-task-id", "project-instruction-id"].forEach((id) => {
+      $(id).addEventListener("input", markIdentityDirty);
+    });
 
     ["label-kind", "label-phase", "label-start", "label-end", "label-meaning", "label-outcome", "label-text"].forEach((id) => {
       $(id).addEventListener("input", markLabelDirty);
@@ -2290,6 +2772,25 @@
     $("discard-audio").addEventListener("click", discardAudio);
 
     $("run-validation").addEventListener("click", runValidation);
+    $("run-faults").addEventListener("click", runFaultTests);
+    $("download-faults").addEventListener("click", downloadFaultEvidence);
+    $("harness-instruction").addEventListener("change", () => {
+      const selected = $("harness-instruction").value;
+      const record = state.records.find(
+        (item) =>
+          item.kind === "annotation" &&
+          item.payload?.annotation_kind === "instruction" &&
+          item.record_id === selected,
+      );
+      if (!record) return;
+      if (!projectTaskIdValue() && record.payload?.task_id) {
+        $("project-task-id").value = record.payload.task_id;
+      }
+      if (!projectInstructionIdValue() && record.payload?.instruction_id) {
+        $("project-instruction-id").value = record.payload.instruction_id;
+      }
+      markIdentityDirty();
+    });
     $("finding-list").addEventListener("click", (event) => {
       const button = event.target.closest("[data-finding-index]");
       if (!button) return;
@@ -2305,22 +2806,25 @@
         $("finding-author").value = existing?.payload?.author || "local-reviewer";
         renderValidation();
       }
-      updateDirtyUi();
+      renderDirtyUi();
     });
     $("finding-review-form").addEventListener("input", () => {
       state.findingDirty = true;
-      updateDirtyUi();
+      renderDirtyUi();
     });
     $("finding-review-form").addEventListener("submit", saveFindingReview);
 
     $("error-form").addEventListener("input", () => {
       state.errorDirty = true;
-      updateDirtyUi();
+      renderDirtyUi();
     });
     $("error-form").addEventListener("submit", saveErrorEvent);
 
     $("preview-export").addEventListener("click", previewExport);
     $("run-export").addEventListener("click", runExport);
+    $("reopen-export").addEventListener("click", reopenExport);
+    $("download-reopen-manifest").addEventListener("click", downloadReopenedManifest);
+    $("download-reopen-records").addEventListener("click", downloadReopenedRecords);
     $("run-harness").addEventListener("click", submitHarness);
 
     $("conflict-reload").addEventListener("click", reloadConflict);
