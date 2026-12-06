@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 from urllib.parse import urlsplit
@@ -27,6 +28,8 @@ LOGGER = logging.getLogger("episode_review")
 SCHEMA_VERSION = "rebot.parallel/1"
 MAX_AUDIO_BYTES = 25 * 1024 * 1024
 MAX_MULTIPART_OVERHEAD = 1024 * 1024
+MAX_JSON_BYTES = 4 * 1024 * 1024
+MAX_CONTENT_TYPE_LENGTH = 256
 ALLOWED_AUDIO_TYPES = {
     "audio/webm",
     "audio/ogg",
@@ -41,7 +44,13 @@ RECORD_KINDS = {
     "harness_run",
 }
 IMMUTABLE_EVIDENCE_KINDS = {"validation_report", "harness_run"}
+CHECK_STATES = {"evaluated", "skipped", "error"}
+CHECK_SEVERITIES = {"pass", "warn", "fail", None}
+INTEGRITY_STATES = {"pass", "warn", "fail", "incomplete"}
+OUTCOMES = {"success", "failure", "unknown"}
+ACTION_VALIDATION_STATES = {"skipped", "valid", "rejected"}
 LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
+_MEDIA_TYPE_PREFIX_RE = re.compile(r"^[A-Za-z0-9!#$&^_.+*-]+/[A-Za-z0-9!#$&^_.+*-]+")
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 _ERROR_STATUS = {
@@ -159,11 +168,54 @@ def _check_write_origin(request: Request) -> None:
         raise ApiError("unsafe_origin", "Origin is not an allowed loopback origin.", {"origin": origin}, 403)
 
 
+def _reject_json_constant(token: str) -> Any:
+    """Reject the non-standard NaN/Infinity literals Python's json accepts."""
+    raise ValueError(f"non-finite JSON constant {token}")
+
+
 async def _read_json_object(request: Request) -> dict[str, Any]:
-    try:
-        body = await request.json()
-    except (json.JSONDecodeError, UnicodeDecodeError, ValueError):
+    declared = request.headers.get("content-length")
+    if declared is not None:
+        try:
+            declared_length = int(declared)
+        except ValueError:
+            raise ApiError("invalid_request", "Content-Length must be an integer.", {})
+        if declared_length < 0:
+            raise ApiError("invalid_request", "Content-Length must not be negative.", {})
+        if declared_length > MAX_JSON_BYTES:
+            raise ApiError(
+                "payload_too_large",
+                f"JSON request body exceeds the {MAX_JSON_BYTES} byte limit.",
+                {"limit_bytes": MAX_JSON_BYTES},
+            )
+
+    chunks: list[bytes] = []
+    total = 0
+    async for chunk in request.stream():
+        total += len(chunk)
+        if total > MAX_JSON_BYTES:
+            raise ApiError(
+                "payload_too_large",
+                f"JSON request body exceeds the {MAX_JSON_BYTES} byte limit.",
+                {"limit_bytes": MAX_JSON_BYTES},
+            )
+        chunks.append(chunk)
+
+    raw = b"".join(chunks)
+    if not raw:
         raise ApiError("invalid_request", "Request body must be valid JSON.", {})
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        raise ApiError("invalid_request", "Request body must be UTF-8 JSON.", {})
+    try:
+        body = json.loads(text, parse_constant=_reject_json_constant)
+    except (json.JSONDecodeError, ValueError):
+        raise ApiError(
+            "invalid_request",
+            "Request body must be valid JSON without NaN or Infinity.",
+            {},
+        )
     if not isinstance(body, dict):
         raise ApiError("invalid_request", "Request body must be a JSON object.", {})
     return body
@@ -206,10 +258,213 @@ def _validate_record_payload(payload: Any, kind: str) -> dict[str, Any]:
 
 
 def _scrub_export(result: Any) -> Any:
-    if isinstance(result, dict) and "manifest_path" in result:
-        result = dict(result)
-        result["manifest_path"] = None
+    """Recursively remove resolved filesystem paths from export responses."""
+    if isinstance(result, dict):
+        return {
+            key: (None if key == "manifest_path" else _scrub_export(value))
+            for key, value in result.items()
+        }
+    if isinstance(result, list):
+        return [_scrub_export(item) for item in result]
     return result
+
+
+def _content_type_is_header_safe(content_type: Any) -> bool:
+    if not isinstance(content_type, str):
+        return False
+    if not content_type or len(content_type) > MAX_CONTENT_TYPE_LENGTH:
+        return False
+    return all(0x20 <= ord(character) <= 0x7E for character in content_type)
+
+
+def _safe_media_type(content_type: Any) -> str:
+    """Return a header-safe media type, dropping unsafe parameters/suffixes."""
+    if isinstance(content_type, str):
+        candidate = content_type.strip()
+        if _content_type_is_header_safe(candidate):
+            if _MEDIA_TYPE_PREFIX_RE.match(candidate):
+                return candidate
+        else:
+            match = _MEDIA_TYPE_PREFIX_RE.match(candidate)
+            if match is not None:
+                return match.group(0)
+    return "application/octet-stream"
+
+
+def _assure_json_finite(value: Any, label: str) -> None:
+    try:
+        json.dumps(value, allow_nan=False)
+    except (TypeError, ValueError):
+        raise ApiError(
+            "invalid_record",
+            f"{label} must contain only JSON-compatible finite values.",
+            {},
+        )
+
+
+def _validate_validation_report(report: dict[str, Any], episode_key: str) -> str:
+    report_schema = report.get("schema_version")
+    if not isinstance(report_schema, str) or not report_schema:
+        raise ApiError(
+            "invalid_record",
+            "Validation report is missing schema_version.",
+            {"schema_version": report_schema},
+        )
+    run_id = report.get("run_id")
+    if not isinstance(run_id, str) or not run_id:
+        raise ApiError("invalid_record", "Validation report is missing run_id.", {})
+    if report.get("episode_key") != episode_key:
+        raise ApiError(
+            "invalid_record",
+            "Validation report episode_key does not match the requested episode.",
+            {"episode_key": report.get("episode_key")},
+        )
+    if report.get("integrity_status") not in INTEGRITY_STATES:
+        raise ApiError(
+            "invalid_record",
+            "Validation report has an invalid integrity_status.",
+            {"integrity_status": report.get("integrity_status")},
+        )
+    if report.get("outcome") not in OUTCOMES:
+        raise ApiError(
+            "invalid_record",
+            "Validation report has an invalid outcome.",
+            {"outcome": report.get("outcome")},
+        )
+    if report.get("training_eligibility") != "undecided":
+        raise ApiError(
+            "invalid_record",
+            "Validation report must keep training_eligibility='undecided' in this release.",
+            {"training_eligibility": report.get("training_eligibility")},
+        )
+    checks = report.get("checks")
+    if not isinstance(checks, list):
+        raise ApiError("invalid_record", "Validation report 'checks' must be a list.", {})
+    for index, check in enumerate(checks):
+        if not isinstance(check, dict):
+            raise ApiError(
+                "invalid_record",
+                "Each validation check must be an object.",
+                {"check_index": index},
+            )
+        check_id = check.get("check_id")
+        if not isinstance(check_id, str) or not check_id:
+            raise ApiError(
+                "invalid_record",
+                "Each validation check requires a non-empty check_id.",
+                {"check_index": index},
+            )
+        if not isinstance(check.get("required"), bool):
+            raise ApiError(
+                "invalid_record",
+                "Validation check 'required' must be a boolean.",
+                {"check_index": index, "check_id": check_id},
+            )
+        if check.get("state") not in CHECK_STATES:
+            raise ApiError(
+                "invalid_record",
+                "Validation check has an invalid state.",
+                {"check_index": index, "check_id": check_id, "state": check.get("state")},
+            )
+        if "severity" not in check or check.get("severity") not in CHECK_SEVERITIES:
+            raise ApiError(
+                "invalid_record",
+                "Validation check has an invalid severity.",
+                {"check_index": index, "check_id": check_id, "severity": check.get("severity")},
+            )
+        reason = check.get("reason")
+        if reason is not None and not isinstance(reason, str):
+            raise ApiError(
+                "invalid_record",
+                "Validation check 'reason' must be a string or null.",
+                {"check_index": index, "check_id": check_id},
+            )
+        if not isinstance(check.get("metrics"), dict):
+            raise ApiError(
+                "invalid_record",
+                "Validation check 'metrics' must be an object.",
+                {"check_index": index, "check_id": check_id},
+            )
+        if not isinstance(check.get("findings"), list):
+            raise ApiError(
+                "invalid_record",
+                "Validation check 'findings' must be a list.",
+                {"check_index": index, "check_id": check_id},
+            )
+    _assure_json_finite(report, "Validation report")
+    return run_id
+
+
+def _validate_harness_run(run: dict[str, Any], episode_key: str, request: dict[str, Any]) -> str:
+    if run.get("schema_version") != SCHEMA_VERSION:
+        raise ApiError(
+            "invalid_record",
+            "Harness run has an unsupported schema_version.",
+            {"schema_version": run.get("schema_version")},
+        )
+    run_id = run.get("run_id")
+    if not isinstance(run_id, str) or not run_id:
+        raise ApiError("invalid_record", "Harness run is missing run_id.", {})
+    request_run_id = request.get("run_id")
+    if isinstance(request_run_id, str) and request_run_id and request_run_id != run_id:
+        raise ApiError(
+            "invalid_record",
+            "Harness run_id does not match the request run_id.",
+            {"run_id": run_id, "request_run_id": request_run_id},
+        )
+    if run.get("episode_key") != episode_key:
+        raise ApiError(
+            "invalid_record",
+            "Harness run episode_key does not match the requested episode.",
+            {"episode_key": run.get("episode_key")},
+        )
+    if run.get("mode") != "mock":
+        raise ApiError("invalid_record", "Only mock harness runs are accepted.", {"mode": run.get("mode")})
+    if "instruction_ref" not in run:
+        raise ApiError("invalid_record", "Harness run is missing instruction_ref.", {})
+    instruction_ref = run.get("instruction_ref")
+    if instruction_ref is not None and not isinstance(instruction_ref, dict):
+        raise ApiError("invalid_record", "Harness instruction_ref must be an object or null.", {})
+    if not isinstance(run.get("plan"), dict):
+        raise ApiError("invalid_record", "Harness run 'plan' must be an object.", {})
+    action_validation = run.get("action_validation")
+    if not isinstance(action_validation, dict):
+        raise ApiError("invalid_record", "Harness run 'action_validation' must be an object.", {})
+    if action_validation.get("state") not in ACTION_VALIDATION_STATES:
+        raise ApiError(
+            "invalid_record",
+            "Harness action_validation has an invalid state.",
+            {"state": action_validation.get("state")},
+        )
+    if not isinstance(action_validation.get("reasons"), list):
+        raise ApiError("invalid_record", "Harness action_validation 'reasons' must be a list.", {})
+    if "mock_action" not in run:
+        raise ApiError("invalid_record", "Harness run is missing mock_action.", {})
+    mock_action = run.get("mock_action")
+    if mock_action is not None and not isinstance(mock_action, dict):
+        raise ApiError("invalid_record", "Harness mock_action must be an object or null.", {})
+    if run.get("execution_allowed") is not False:
+        raise ApiError(
+            "invalid_record",
+            "Harness runs must report execution_allowed=false.",
+            {"execution_allowed": run.get("execution_allowed")},
+        )
+    blockers = run.get("blockers")
+    if not isinstance(blockers, list):
+        raise ApiError("invalid_record", "Harness run 'blockers' must be a list.", {})
+    for index, blocker in enumerate(blockers):
+        if (
+            not isinstance(blocker, dict)
+            or not isinstance(blocker.get("code"), str)
+            or not isinstance(blocker.get("message"), str)
+        ):
+            raise ApiError(
+                "invalid_record",
+                "Each harness blocker must contain string code and message fields.",
+                {"blocker_index": index},
+            )
+    _assure_json_finite(run, "Harness run")
+    return run_id
 
 
 def _base_mime(content_type: str | None) -> str:
@@ -226,6 +481,40 @@ def _media_id_is_safe(media_id: str) -> bool:
     if media_id in {".", ".."} or ".." in media_id.split("/"):
         return False
     return True
+
+
+class _RangeCorrectedFileResponse(FileResponse):
+    """Fix Starlette 0.41.x multi-range responses.
+
+    That release writes ``multipart/byteranges`` into ``Content-Range`` while
+    leaving the original media type in ``Content-Type``.  Browsers then cannot
+    parse the multipart body.  Move the boundary value to the correct header.
+    """
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        async def corrected_send(message: dict[str, Any]) -> None:
+            if message.get("type") == "http.response.start":
+                raw_headers = message.get("headers", [])
+                multipart_value = next(
+                    (
+                        value
+                        for name, value in raw_headers
+                        if name.lower() == b"content-range"
+                        and value.lower().startswith(b"multipart/byteranges")
+                    ),
+                    None,
+                )
+                if multipart_value is not None:
+                    headers = [
+                        (name, value)
+                        for name, value in raw_headers
+                        if name.lower() not in {b"content-range", b"content-type"}
+                    ]
+                    headers.append((b"content-type", multipart_value))
+                    message = {**message, "headers": headers}
+            await send(message)
+
+        await super().__call__(scope, receive, corrected_send)
 
 
 class _AudioBodyLimitMiddleware:
@@ -399,12 +688,19 @@ def create_app(
 
     @app.post("/api/episodes/{episode_key}/audio")
     async def post_audio(episode_key: str, file: UploadFile = File(...)):
-        base_type = _base_mime(file.content_type)
+        raw_content_type = file.content_type
+        if not _content_type_is_header_safe(raw_content_type):
+            raise ApiError(
+                "unsupported_media",
+                "Audio upload content type is not a valid, header-safe MIME type.",
+                {"content_type": raw_content_type},
+            )
+        base_type = _base_mime(raw_content_type)
         if base_type not in ALLOWED_AUDIO_TYPES:
             raise ApiError(
                 "unsupported_media",
                 "Audio upload must be webm, ogg, mp4, or wav.",
-                {"content_type": file.content_type},
+                {"content_type": raw_content_type},
             )
 
         chunks: list[bytes] = []
@@ -428,7 +724,7 @@ def create_app(
         content = b"".join(chunks)
         if not content:
             raise ApiError("invalid_record", "Audio upload is empty.", {})
-        return pipeline.put_audio(episode_key, content, file.content_type or base_type)
+        return pipeline.put_audio(episode_key, content, raw_content_type)
 
     @app.get("/api/media/{media_id}")
     def get_media(media_id: str):
@@ -443,9 +739,10 @@ def create_app(
         path = Path(path)
         if not path.is_file():
             raise ApiError("not_found", "Media was not found.", {"media_id": media_id})
-        return FileResponse(
+        return _RangeCorrectedFileResponse(
             path,
-            media_type=resolved.get("content_type") or "application/octet-stream",
+            media_type=_safe_media_type(resolved.get("content_type")),
+            headers={"X-Content-Type-Options": "nosniff"},
         )
 
     @app.post("/api/episodes/{episode_key}/validate")
@@ -465,9 +762,7 @@ def create_app(
         report = validator(bundle, config)
         if not isinstance(report, dict):
             raise ApiError("invalid_record", "Validation checker returned a non-object report.", {})
-        run_id = report.get("run_id")
-        if not isinstance(run_id, str) or not run_id:
-            raise ApiError("invalid_record", "Validation report is missing run_id.", {})
+        run_id = _validate_validation_report(report, episode_key)
         pipeline.save_record("validation_report", run_id, episode_key, report, 0)
         return report
 
@@ -498,17 +793,7 @@ def create_app(
         run = harness(payload, bundle, annotations)
         if not isinstance(run, dict):
             raise ApiError("invalid_record", "Harness returned a non-object run.", {})
-        run_id = run.get("run_id")
-        if not isinstance(run_id, str) or not run_id:
-            raise ApiError("invalid_record", "Harness run is missing run_id.", {})
-        if run.get("mode") != "mock":
-            raise ApiError("invalid_record", "Only mock harness runs are accepted.", {"mode": run.get("mode")})
-        if run.get("execution_allowed") is not False:
-            raise ApiError(
-                "invalid_record",
-                "Harness runs must report execution_allowed=false.",
-                {"execution_allowed": run.get("execution_allowed")},
-            )
+        run_id = _validate_harness_run(run, episode_key, payload)
         pipeline.save_record("harness_run", run_id, episode_key, run, 0)
         return run
 

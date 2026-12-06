@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import re
 import unittest
 from unittest import mock
 
@@ -263,6 +264,7 @@ class ApiTestCase(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text)
         report = response.json()
         self.assertEqual(report["run_id"], "validation-fixture-1")
+        self.assertEqual(report["schema_version"], "rebot.validation/1")
         self.assertEqual(report["integrity_status"], "pass")
         self.assertEqual(report["training_eligibility"], "undecided")
         self.assertEqual(self.validator.calls[-1]["bundle"]["episode_key"], self.key)
@@ -585,6 +587,305 @@ class ApiTestCase(unittest.TestCase):
         self.assertIn("text/css", response.headers["content-type"])
 
         self.assert_error(self.client.get("/api/not-a-route"), 404, "not_found")
+
+    def test_json_body_rejects_nonfinite_and_oversized(self) -> None:
+        url = f"/api/episodes/{self.key}/records/annotation/ann-json-guard"
+        prefix = (
+            b'{"payload":{"annotation_kind":"note","text":"x","outcome":"unknown",'
+            b'"review_state":"unreviewed","author":"a","extra":'
+        )
+        for token in (b"NaN", b"Infinity", b"-Infinity"):
+            self.assert_error(
+                self.client.put(
+                    url,
+                    content=prefix + token + b'},"expected_revision":0}',
+                    headers={"content-type": "application/json"},
+                ),
+                422,
+                "invalid_request",
+            )
+            self.assertIsNone(self.pipeline.latest(self.key, "ann-json-guard"))
+
+        with mock.patch.object(app_module, "MAX_JSON_BYTES", 64):
+            self.assert_error(
+                self.client.put(
+                    url,
+                    content=b'{"payload":"' + b"x" * 128 + b'","expected_revision":0}',
+                    headers={"content-type": "application/json"},
+                ),
+                413,
+                "payload_too_large",
+            )
+        self.assertEqual(self.pipeline.record_writes, [])
+
+    def test_export_scrub_recurses_through_nested_manifest_paths(self) -> None:
+        class NestedPathPipeline(FakePipeline):
+            def preview_export(self, episode_key: str, purpose: str):
+                result = super().preview_export(episode_key, purpose)
+                result["nested"] = {
+                    "manifest_path": "C:/secret/export.json",
+                    "items": [{"manifest_path": "C:/nested/export.json"}],
+                }
+                return result
+
+        client = TestClient(create_app(NestedPathPipeline(self.bundle)), base_url=BASE_URL)
+        response = client.post(
+            f"/api/episodes/{self.key}/export-preview", json={"purpose": "annotation_only"}
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        self.assertIsNone(body["manifest_path"])
+        self.assertIsNone(body["nested"]["manifest_path"])
+        self.assertIsNone(body["nested"]["items"][0]["manifest_path"])
+        self.assertNotIn("C:/secret", response.text)
+        self.assertNotIn("C:/nested", response.text)
+
+    def test_media_content_type_is_header_safe(self) -> None:
+        media_path = self.pipeline.tempdir / "header-safe.bin"
+        media_path.write_bytes(b"abcdef")
+        self.pipeline.media["ct-newline"] = (media_path, "video/mp4\r\nX-Evil: 1")
+        self.pipeline.media["ct-nul"] = (media_path, "video/mp4\x00evil")
+
+        for media_id in ("ct-newline", "ct-nul"):
+            response = self.client.get(f"/api/media/{media_id}")
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.headers["content-type"], "video/mp4")
+            self.assertNotIn("\r", response.headers["content-type"])
+            self.assertNotIn("\n", response.headers["content-type"])
+            self.assertNotIn("\x00", response.headers["content-type"])
+            self.assertNotIn("x-evil", response.headers)
+            self.assertEqual(response.headers["x-content-type-options"], "nosniff")
+
+        self.assert_error(
+            self.client.post(
+                f"/api/episodes/{self.key}/audio",
+                files={"file": ("clip.webm", b"abc", "audio/webm; x=\x01")},
+            ),
+            422,
+            "unsupported_media",
+        )
+        self.assertEqual(self.pipeline.audio_writes, [])
+
+        response = self.client.post(
+            f"/api/episodes/{self.key}/audio",
+            files={"file": ("clip.WEBM", b"abc", "AUDIO/WEBM; Codecs=opus")},
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["content_type"], "AUDIO/WEBM; Codecs=opus")
+        stored = self.client.get(f"/api/media/{response.json()['media_id']}")
+        self.assertEqual(stored.status_code, 200)
+        self.assertIn("audio/webm", stored.headers["content-type"].lower())
+
+    def test_validator_report_shape_is_enforced(self) -> None:
+        def report_for(run_id: str) -> dict:
+            return {
+                "schema_version": "rebot.parallel/1",
+                "run_id": run_id,
+                "episode_key": self.key,
+                "integrity_status": "pass",
+                "outcome": "unknown",
+                "training_eligibility": "undecided",
+                "checks": [
+                    {
+                        "check_id": "schema",
+                        "required": True,
+                        "state": "evaluated",
+                        "severity": "pass",
+                        "reason": "ok",
+                        "metrics": {},
+                        "findings": [],
+                    }
+                ],
+            }
+
+        missing_checks = report_for("shape-missing-checks")
+        missing_checks.pop("checks")
+        checks_not_list = report_for("shape-checks-not-list")
+        checks_not_list["checks"] = "schema"
+        bad_check_state = report_for("shape-bad-check-state")
+        bad_check_state["checks"][0]["state"] = "mystery"
+        bad_severity = report_for("shape-bad-severity")
+        bad_severity["checks"][0]["severity"] = "great"
+        nonfinite_metric = report_for("shape-nonfinite")
+        nonfinite_metric["checks"][0]["metrics"] = {"value": float("nan")}
+        wrong_episode = report_for("shape-wrong-episode")
+        wrong_episode["episode_key"] = "another-episode"
+
+        for report in (
+            missing_checks,
+            checks_not_list,
+            bad_check_state,
+            bad_severity,
+            nonfinite_metric,
+            wrong_episode,
+        ):
+            client = TestClient(
+                create_app(self.pipeline, validator=FakeValidator(report=copy.deepcopy(report))),
+                base_url=BASE_URL,
+            )
+            self.assert_error(
+                client.post(f"/api/episodes/{self.key}/validate", json={"config": None}),
+                422,
+                "invalid_record",
+            )
+            self.assertIsNone(self.pipeline.latest(self.key, report["run_id"]))
+        self.assertEqual(self.pipeline.record_writes, [])
+
+    def test_harness_run_shape_is_enforced(self) -> None:
+        def request_for(run_id: str) -> dict:
+            return {
+                "schema_version": "rebot.parallel/1",
+                "run_id": run_id,
+                "mode": "mock",
+                "prompt": "x",
+                "task_id": "task-1",
+                "instruction_ref": None,
+            }
+
+        class MutatingHarness(FakeHarness):
+            def __init__(self, mutate):
+                super().__init__()
+                self.mutate = mutate
+
+            def __call__(self, request, bundle=None, annotations=None):
+                run = super().__call__(request, bundle, annotations)
+                self.mutate(run)
+                return run
+
+        def drop_plan(run):
+            run.pop("plan")
+
+        def bad_action_validation(run):
+            run["action_validation"] = {"state": "mystery", "reasons": []}
+
+        def bad_blockers(run):
+            run["blockers"] = "none"
+
+        def wrong_episode(run):
+            run["episode_key"] = "another-episode"
+
+        def missing_instruction_ref(run):
+            run.pop("instruction_ref")
+
+        def nonfinite_plan(run):
+            run["plan"]["bad_value"] = float("nan")
+
+        for index, mutate in enumerate(
+            (
+                drop_plan,
+                bad_action_validation,
+                bad_blockers,
+                wrong_episode,
+                missing_instruction_ref,
+                nonfinite_plan,
+            )
+        ):
+            run_id = f"shape-harness-{index}"
+            client = TestClient(
+                create_app(self.pipeline, harness=MutatingHarness(mutate)), base_url=BASE_URL
+            )
+            self.assert_error(
+                client.post(f"/api/episodes/{self.key}/harness", json=request_for(run_id)),
+                422,
+                "invalid_record",
+            )
+            self.assertIsNone(self.pipeline.latest(self.key, run_id))
+
+        mismatch_request = request_for("shape-harness-request")
+        mismatch_client = TestClient(
+            create_app(
+                self.pipeline,
+                harness=MutatingHarness(lambda run: run.update({"run_id": "different-run"})),
+            ),
+            base_url=BASE_URL,
+        )
+        self.assert_error(
+            mismatch_client.post(f"/api/episodes/{self.key}/harness", json=mismatch_request),
+            422,
+            "invalid_record",
+        )
+        self.assertIsNone(self.pipeline.latest(self.key, "shape-harness-request"))
+        self.assertIsNone(self.pipeline.latest(self.key, "different-run"))
+        self.assertEqual(self.pipeline.record_writes, [])
+
+    def test_duplicate_create_conflicts_and_keeps_first_record(self) -> None:
+        url = f"/api/episodes/{self.key}/records/annotation/ann-double-create"
+        payload = copy.deepcopy(self.fixture["phase_draft_payload"])
+        first = self.client.put(url, json={"payload": payload, "expected_revision": 0})
+        self.assertEqual(first.status_code, 200, first.text)
+        changed = copy.deepcopy(payload)
+        changed["text"] = "A second create must not overwrite the first."
+        self.assert_error(
+            self.client.put(url, json={"payload": changed, "expected_revision": 0}),
+            409,
+            "revision_conflict",
+        )
+        latest = self.pipeline.latest(self.key, "ann-double-create")
+        self.assertEqual(latest["revision"], 1)
+        self.assertEqual(latest["payload"]["text"], payload["text"])
+        self.assertEqual(len(self.pipeline.record_writes), 1)
+
+    def test_wrong_json_field_types_are_rejected(self) -> None:
+        payload = copy.deepcopy(self.fixture["phase_draft_payload"])
+        record_url = f"/api/episodes/{self.key}/records/annotation/ann-wrong-types"
+        for expected in ("0", True, 1.5):
+            self.assert_error(
+                self.client.put(record_url, json={"payload": payload, "expected_revision": expected}),
+                422,
+                "invalid_record",
+            )
+        for purpose in (5, True, ""):
+            self.assert_error(
+                self.client.post(
+                    f"/api/episodes/{self.key}/export-preview", json={"purpose": purpose}
+                ),
+                422,
+                "invalid_record",
+            )
+        self.assert_error(
+            self.client.post(f"/api/episodes/{self.key}/validate", json={"config": True}),
+            422,
+            "invalid_request",
+        )
+        self.assertEqual(self.pipeline.record_writes, [])
+
+    def test_media_range_edge_cases(self) -> None:
+        response = self.client.get("/api/media/fixture-wrist", headers={"Range": "bytes=4-"})
+        self.assertEqual(response.status_code, 206)
+        self.assertEqual(response.content, b"456789")
+        self.assertEqual(response.headers["content-range"], "bytes 4-9/10")
+
+        response = self.client.get("/api/media/fixture-wrist", headers={"Range": "bytes=-3"})
+        self.assertEqual(response.status_code, 206)
+        self.assertEqual(response.content, b"789")
+        self.assertEqual(response.headers["content-range"], "bytes 7-9/10")
+
+        response = self.client.get("/api/media/fixture-wrist", headers={"Range": "bytes=100-200"})
+        self.assertEqual(response.status_code, 416)
+        self.assertEqual(response.headers["content-range"], "*/10")
+        self.assertEqual(response.content, b"")
+
+        response = self.client.get(
+            "/api/media/fixture-wrist", headers={"Range": "bytes=0-1,4-5"}
+        )
+        self.assertEqual(response.status_code, 206)
+        self.assertTrue(response.headers["content-type"].startswith("multipart/byteranges"))
+        self.assertNotIn("content-range", response.headers)
+        self.assertIn(b"01", response.content)
+        self.assertIn(b"45", response.content)
+
+        response = self.client.get("/api/media/fixture-wrist", headers={"Range": "bytes=5-3"})
+        self.assertEqual(response.status_code, 400)
+
+    def test_static_ids_and_no_inline_handlers(self) -> None:
+        html = (app_module.STATIC_DIR / "index.html").read_text(encoding="utf-8")
+        script = (app_module.STATIC_DIR / "app.js").read_text(encoding="utf-8")
+        ids = set(re.findall(r'id="([^"]+)"', html))
+        used = set(re.findall(r'\$\("([^"]+)"\)', script))
+        self.assertEqual(used - ids, set())
+        self.assertIsNone(re.search(r"\son[a-z]+\s*=", html))
+        self.assertNotIn("javascript:", html.lower())
+        self.assertIn("if (started) return;", script)
 
     def test_create_app_requires_pipeline(self) -> None:
         with self.assertRaises(TypeError):

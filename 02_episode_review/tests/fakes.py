@@ -288,7 +288,7 @@ class FakeValidator:
         if self.error is not None:
             raise self.error
         report = copy.deepcopy(self.report) if self.report is not None else {
-            "schema_version": "rebot.parallel/1",
+            "schema_version": "rebot.validation/1",
             "run_id": "validation-test-1",
             "episode_key": bundle["episode_key"],
             "integrity_status": "pass",
