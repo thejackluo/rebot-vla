@@ -1,0 +1,220 @@
+"""Production launcher for the local episode review workbench.
+
+Run from the repository root::
+
+    python 02_episode_review/run.py --sources sources.json --workspace workspace --port 8765
+
+Only this launcher composes sibling implementations.  The independent test
+suite imports ``episode_review.create_app`` with local fakes instead.
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib
+import json
+import logging
+import sys
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parent
+REPO_ROOT = ROOT.parent
+
+SIBLING_DIRS = {
+    "pipeline": "01_data_pipeline",
+    "validator": "03_validation_harness",
+    "harness": "04_vla_harness",
+}
+
+LOGGER = logging.getLogger("episode_review.launcher")
+
+
+class StartupError(RuntimeError):
+    """Raised when the composition root cannot build a usable application."""
+
+
+def load_sources(path: str | Path) -> list[dict[str, Any]]:
+    """Load a source registration list from JSON.
+
+    Accepts either a bare list or ``{"sources": [...]}`` so the launcher can
+    consume the same startup configuration the pipeline documents.
+    """
+    source_path = Path(path)
+    try:
+        raw = source_path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise StartupError(f"Could not read sources file '{source_path}': {exc}") from exc
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise StartupError(f"Sources file '{source_path}' is not valid JSON: {exc}") from exc
+
+    if isinstance(data, dict):
+        data = data.get("sources")
+    if not isinstance(data, list):
+        raise StartupError(
+            f"Sources file '{source_path}' must contain a list or an object with a 'sources' list."
+        )
+
+    sources: list[dict[str, Any]] = []
+    required = ("source_id", "kind", "root", "revision", "population", "permissions")
+    for index, entry in enumerate(data):
+        if not isinstance(entry, dict):
+            raise StartupError(f"Source entry {index} must be a JSON object.")
+        missing = [key for key in required if key not in entry]
+        if missing:
+            raise StartupError(f"Source entry {index} is missing required keys: {', '.join(missing)}")
+        sources.append(entry)
+    if not sources:
+        raise StartupError("Sources file contains no source registrations.")
+    return sources
+
+
+def resolve_sibling_roots(repo_root: str | Path | None = None) -> dict[str, Path]:
+    """Return the expected sibling roots without importing them."""
+    root = Path(repo_root) if repo_root is not None else REPO_ROOT
+    return {name: root / directory for name, directory in SIBLING_DIRS.items()}
+
+
+def _add_root(path: Path) -> None:
+    text = str(path.resolve())
+    if path.is_dir() and text not in sys.path:
+        sys.path.insert(0, text)
+
+
+def _module_file(root: Path, module_name: str) -> Path:
+    """Resolve a module's expected source path under its assigned milestone."""
+    return root.joinpath(*module_name.split(".")).with_suffix(".py")
+
+
+def _import_from_root(root: Path, module_name: str, attribute: str) -> Any:
+    """Import an attribute and verify it came from the assigned milestone root.
+
+    ``sys.modules`` can retain a module from another worktree or a previous
+    composition test.  Verifying the resolved source path prevents silently
+    composing the wrong sibling.
+    """
+    module = importlib.import_module(module_name)
+    module_file = getattr(module, "__file__", None)
+    if module_file is None:
+        raise ImportError(f"{module_name} has no source file")
+    resolved = Path(module_file).resolve()
+    expected_root = root.resolve()
+    if not resolved.is_relative_to(expected_root):
+        raise ImportError(
+            f"{module_name} resolved to {resolved}, outside its assigned root {expected_root}"
+        )
+    return getattr(module, attribute)
+
+
+def _import_pipeline(root: Path) -> Any:
+    expected = _module_file(root, "data_pipeline.service")
+    if not expected.is_file():
+        raise StartupError(
+            "Data pipeline is unavailable. Expected "
+            "'01_data_pipeline/data_pipeline/service.py' with PipelineService. "
+            f"File not found: {expected}"
+        )
+    try:
+        return _import_from_root(root, "data_pipeline.service", "PipelineService")
+    except Exception as exc:  # noqa: BLE001 - startup must explain composition failure
+        raise StartupError(
+            "Data pipeline is unavailable. Expected "
+            "'01_data_pipeline/data_pipeline/service.py' with PipelineService. "
+            f"Import error: {exc}"
+        ) from exc
+
+
+def _import_optional(root: Path, module_name: str, attribute: str, feature: str) -> Any:
+    expected = _module_file(root, module_name)
+    if not expected.is_file():
+        LOGGER.warning(
+            "%s is unavailable (expected %s). The corresponding API feature will return 503.",
+            feature,
+            expected,
+        )
+        return None
+    try:
+        return _import_from_root(root, module_name, attribute)
+    except Exception as exc:  # noqa: BLE001 - optional sibling must degrade to 503
+        LOGGER.warning(
+            "%s is unavailable (%s: %s). The corresponding API feature will return 503.",
+            feature,
+            type(exc).__name__,
+            exc,
+        )
+        return None
+
+
+def compose(
+    sources: list[dict[str, Any]],
+    workspace: str | Path,
+    repo_root: str | Path | None = None,
+) -> tuple[Any, Any, Any]:
+    """Resolve siblings, construct the pipeline, and return injected services."""
+    roots = resolve_sibling_roots(repo_root)
+    for path in roots.values():
+        _add_root(path)
+
+    PipelineService = _import_pipeline(roots["pipeline"])
+    validator = _import_optional(
+        roots["validator"], "data_checker.validation", "validate_episode", "Validation checker"
+    )
+    harness = _import_optional(
+        roots["harness"], "vla_harness.service", "run_harness", "Mock harness"
+    )
+
+    workspace_path = Path(workspace)
+    try:
+        workspace_path.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        raise StartupError(f"Could not create workspace '{workspace_path}': {exc}") from exc
+
+    try:
+        pipeline = PipelineService(workspace_path, sources)
+    except Exception as exc:  # noqa: BLE001 - startup must explain composition failure
+        raise StartupError(f"Could not initialize PipelineService: {exc}") from exc
+    return pipeline, validator, harness
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Run the local reBot episode review workbench.")
+    parser.add_argument("--sources", required=True, help="JSON source-registration file.")
+    parser.add_argument("--workspace", required=True, help="Local writable workspace directory.")
+    parser.add_argument("--port", type=int, default=8765, help="Loopback HTTP port (default: 8765).")
+    parser.add_argument("--host", default="127.0.0.1", help="Loopback host (default: 127.0.0.1).")
+    args = parser.parse_args(argv)
+    if args.host not in {"127.0.0.1", "localhost", "::1"}:
+        parser.error("--host must be a loopback address (127.0.0.1, localhost, or ::1).")
+    if not 1 <= args.port <= 65535:
+        parser.error("--port must be between 1 and 65535.")
+    return args
+
+
+def main(argv: list[str] | None = None) -> int:
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    args = parse_args(argv)
+    try:
+        sources = load_sources(args.sources)
+        pipeline, validator, harness = compose(sources, args.workspace)
+    except StartupError as exc:
+        print(f"episode-review startup error: {exc}", file=sys.stderr)
+        return 2
+
+    try:
+        from episode_review import create_app
+
+        app = create_app(pipeline, validator=validator, harness=harness)
+
+        import uvicorn
+    except Exception as exc:  # noqa: BLE001 - startup must fail clearly
+        print(f"episode-review startup error: {exc}", file=sys.stderr)
+        return 2
+
+    uvicorn.run(app, host=args.host, port=args.port, log_level="info")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
