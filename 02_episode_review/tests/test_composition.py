@@ -4,6 +4,7 @@ import contextlib
 import importlib
 import io
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -87,6 +88,62 @@ class CompositionTestCase(unittest.TestCase):
 
         with self.assertRaises(run.StartupError):
             run.load_sources(self.tempdir / "missing.json")
+
+    def test_load_sources_rejects_invalid_semantics(self) -> None:
+        binary = self.tempdir / "binary.json"
+        binary.write_bytes(b"\xff\xfe\x00")
+        with self.assertRaises(run.StartupError):
+            run.load_sources(binary)
+
+        base = self._source_entry()
+        invalid_entries = [
+            {**base, "kind": "unknown_kind"},
+            {**base, "kind": []},
+            {**base, "population": "robot"},
+            {**base, "population": []},
+            {**base, "permissions": "anyone"},
+            {**base, "permissions": {}},
+            {**base, "source_id": 5},
+            {**base, "root": ""},
+            {**base, "revision": "   "},
+            {**base, "profile": 5},
+            [base, dict(base)],
+        ]
+        for index, data in enumerate(invalid_entries):
+            path = self.tempdir / f"invalid-{index}.json"
+            path.write_text(json.dumps(data), encoding="utf-8")
+            with self.assertRaises(run.StartupError):
+                run.load_sources(path)
+
+    def test_compose_avoids_case_variant_duplicate_sys_path(self) -> None:
+        self._write("01_data_pipeline/data_pipeline/__init__.py", "")
+        self._write(
+            "01_data_pipeline/data_pipeline/service.py",
+            "class PipelineService:\n"
+            "    def __init__(self, workspace_root, sources):\n"
+            "        self.workspace_root = workspace_root\n",
+        )
+        pipeline_root = (self.tempdir / "01_data_pipeline").resolve()
+        normalized = os.path.normcase(str(pipeline_root))
+        sys.path.insert(0, os.path.normcase(str(pipeline_root)))
+        try:
+            run.compose(
+                [self._source_entry()],
+                self.tempdir / "workspace",
+                repo_root=self.tempdir,
+            )
+            matches = [
+                entry
+                for entry in sys.path
+                if os.path.normcase(os.path.abspath(entry or os.curdir)) == normalized
+            ]
+            self.assertEqual(len(matches), 1)
+        finally:
+            sys.path[:] = [
+                entry
+                for entry in sys.path
+                if os.path.normcase(os.path.abspath(entry or os.curdir)) != normalized
+            ]
 
     def test_resolve_sibling_roots(self) -> None:
         roots = run.resolve_sibling_roots(self.tempdir)
@@ -225,7 +282,8 @@ class CompositionTestCase(unittest.TestCase):
         self._write(
             "03_validation_harness/data_checker/validation.py",
             "def validate_episode(bundle, config=None):\n"
-            "    return {'run_id': 'v1', 'episode_key': bundle['episode_key'],\n"
+            "    return {'schema_version': 'rebot.validation/1',\n"
+            "            'run_id': 'v1', 'episode_key': bundle['episode_key'],\n"
             "            'integrity_status': 'pass', 'outcome': 'unknown',\n"
             "            'training_eligibility': 'undecided', 'checks': []}\n",
         )

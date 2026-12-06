@@ -14,6 +14,7 @@ import argparse
 import importlib
 import json
 import logging
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -26,6 +27,10 @@ SIBLING_DIRS = {
     "validator": "03_validation_harness",
     "harness": "04_vla_harness",
 }
+
+SOURCE_KINDS = {"lerobot", "collector_csv", "video_only", "fixture"}
+SOURCE_POPULATIONS = {"physical", "simulation", "synthetic_fixture", "mixed", "unknown"}
+SOURCE_PERMISSIONS = {"unverified", "permitted", "restricted"}
 
 LOGGER = logging.getLogger("episode_review.launcher")
 
@@ -43,11 +48,11 @@ def load_sources(path: str | Path) -> list[dict[str, Any]]:
     source_path = Path(path)
     try:
         raw = source_path.read_text(encoding="utf-8")
-    except OSError as exc:
+    except (OSError, UnicodeError) as exc:
         raise StartupError(f"Could not read sources file '{source_path}': {exc}") from exc
     try:
         data = json.loads(raw)
-    except json.JSONDecodeError as exc:
+    except (json.JSONDecodeError, RecursionError) as exc:
         raise StartupError(f"Sources file '{source_path}' is not valid JSON: {exc}") from exc
 
     if isinstance(data, dict):
@@ -59,12 +64,44 @@ def load_sources(path: str | Path) -> list[dict[str, Any]]:
 
     sources: list[dict[str, Any]] = []
     required = ("source_id", "kind", "root", "revision", "population", "permissions")
+    seen_ids: set[str] = set()
     for index, entry in enumerate(data):
         if not isinstance(entry, dict):
             raise StartupError(f"Source entry {index} must be a JSON object.")
         missing = [key for key in required if key not in entry]
         if missing:
             raise StartupError(f"Source entry {index} is missing required keys: {', '.join(missing)}")
+
+        for field in ("source_id", "root", "revision"):
+            value = entry[field]
+            if not isinstance(value, str) or not value.strip():
+                raise StartupError(
+                    f"Source entry {index} field '{field}' must be a non-empty string."
+                )
+        if not isinstance(entry["kind"], str) or entry["kind"] not in SOURCE_KINDS:
+            raise StartupError(
+                f"Source entry {index} field 'kind' must be one of: {', '.join(sorted(SOURCE_KINDS))}."
+            )
+        if not isinstance(entry["population"], str) or entry["population"] not in SOURCE_POPULATIONS:
+            raise StartupError(
+                "Source entry {index} field 'population' must be one of: {values}.".format(
+                    index=index, values=", ".join(sorted(SOURCE_POPULATIONS))
+                )
+            )
+        if not isinstance(entry["permissions"], str) or entry["permissions"] not in SOURCE_PERMISSIONS:
+            raise StartupError(
+                "Source entry {index} field 'permissions' must be one of: {values}.".format(
+                    index=index, values=", ".join(sorted(SOURCE_PERMISSIONS))
+                )
+            )
+        profile = entry.get("profile")
+        if profile is not None and not isinstance(profile, str):
+            raise StartupError(
+                f"Source entry {index} field 'profile' must be a string or null."
+            )
+        if entry["source_id"] in seen_ids:
+            raise StartupError(f"Source entry {index} duplicates source_id '{entry['source_id']}'.")
+        seen_ids.add(entry["source_id"])
         sources.append(entry)
     if not sources:
         raise StartupError("Sources file contains no source registrations.")
@@ -78,9 +115,18 @@ def resolve_sibling_roots(repo_root: str | Path | None = None) -> dict[str, Path
 
 
 def _add_root(path: Path) -> None:
+    if not path.is_dir():
+        return
     text = str(path.resolve())
-    if path.is_dir() and text not in sys.path:
-        sys.path.insert(0, text)
+    normalized = os.path.normcase(text)
+    for existing in sys.path:
+        try:
+            candidate = os.path.normcase(os.path.abspath(existing or os.curdir))
+        except (OSError, ValueError):
+            continue
+        if candidate == normalized:
+            return
+    sys.path.insert(0, text)
 
 
 def _module_file(root: Path, module_name: str) -> Path:
