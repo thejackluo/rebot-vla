@@ -17,7 +17,6 @@ This is a living implementation tracker, not a results report. No implementation
 - [x] Select first public dataset and inspect card/schema metadata; decoding and row-level inspection remain pending.
 - [ ] Implement reviewer, validation harness, audio labels, and offline harness.
 - [ ] Produce runtime evidence and update the presentation.
-
 The supplied arm snapshot and local recorder checkout remain untouched. `theAutobot` still requires authenticated source access. The current task is documentation; no app or new tests have been implemented in this pass.
 
 ## Where implementation starts
@@ -28,10 +27,10 @@ The code-review pass reproduced the fixture CLI and exposed edge-case defects, b
 
 ### Four-worker status
 
-- [ ] Milestone 1: pipeline/adapters/workspace/export independently tested.
+- [x] Milestone 1: pipeline/adapters/workspace/export independently tested.
 - [ ] Milestone 2: local API/UI/manual labels/audio independently tested.
-- [ ] Milestone 3: pure validation/defect harness/legacy bridge tested.
-- [ ] Milestone 4: task templates/binding/mock actions independently tested.
+- [x] Milestone 3: pure validation/defect harness/legacy bridge tested.
+- [x] Milestone 4: task templates/binding/mock actions independently tested.
 - [ ] Integrated release acceptance (not a fifth milestone).
 
 Milestone 2 owns final actual-service/public-data wiring and demo evidence after the four branches are available. It is component-ready after independent tests, but not complete until that integration/browser stage passes. Simulation is an input adapter contract inside Milestone 1, not a separate simulator-building milestone.
@@ -47,7 +46,7 @@ Canonical assignments live under [`docs/milestones/`](../milestones/README.md), 
 - [ ] Select exact episodes/files and inspect row/video contents.
 - [ ] Inspect actual channels, units, action semantics, video segments, and clocks.
 - [ ] Freeze the first episode/finding/annotation schema from the proposed contract.
-- [ ] Establish a tested dependency setup and reproducible environment.
+- [x] Establish a tested dependency setup and reproducible environment.
 
 Exit: one readable episode plus a provenance/schema manifest. Unknown units remain unknown. Avoid downloading a full corpus.
 
@@ -136,6 +135,18 @@ Use four isolated worktrees from one frozen baseline and the ownership in the mi
 - Speaking allocation unknown → confirm before editing the group deck.
 
 ## Session log
+
+### 2026-12-08 — Milestone implementation and real-data verification
+
+- Milestone 1 merged: nine frozen methods (`reopen_export` added), `simulation_export` adapter, per-stream `nominal_rate_hz`, archived export manifests, evidence linkage, and `prepare-demo`. Independent suite: 63 tests, 0 skips.
+- Real pinned source verified locally at revision `975f14991f6d944f8ae418512998a66a0151e40a` (kept out of git): 10/10 episodes, both cameras available, 315 state/action samples at 30 Hz, six named channels with units `deg ×5, normalized_percent`, camera segments 29.2–39.7 s. Save → approve → export → reopen returned the exact archived revision.
+- Three real-data adapter defects fixed: `meta/tasks.parquet` stores task text as the pandas index; source hash keys mixed `\` and `/`; camera `has_audio` was never read from publisher metadata.
+- Milestone 3 merged: 54 tests (1 skip) after malformed-token/config/camera/quality-event/legacy hardening; `run_fault_suite` detects all three injected cases on the shared fixture and on the real episode with the input unchanged; timing uses each stream’s `nominal_rate_hz`; null camera `has_audio` accepted.
+- Milestone 4 merged: 100 tests; real pinned instruction binds to the approved annotation and returns `needs_grounding`, steps `s1`–`s6`, `execution_allowed=false`. Native data exposes no semantic `task_id`, so a null publisher ID is allowed when request/annotation carry the project identity.
+- Milestone 2 is in its own audit plus composed-demo stage (fault runner, export reopening, `--demo`, integration runner, `DEMO.md`); it is not yet merged.
+- Root dependencies now include the tested FastAPI/Uvicorn/httpx/multipart stack and optional `huggingface_hub`; the conda environment remains the one-command setup.
+- Evidence: [Milestone 1 demo input](../../01_data_pipeline/DEMO_INPUT.md), per-component HANDOFF files, real dataset retained only in an external temp directory. Browser playback, microphone capture, and the final visual walkthrough remain unverified.
+- Next action: merge Milestone 2, run all four suites plus the real composed integration runner, then remove the obsolete commit plan.
 
 ### Four parallel milestone dispatch specification
 
