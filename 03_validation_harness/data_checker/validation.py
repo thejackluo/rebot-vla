@@ -15,12 +15,14 @@ The seven check IDs and finding/reason shapes are frozen by
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import math
 from typing import Any
 
 REPORT_SCHEMA_VERSION = "rebot.validation/1"
+FAULT_SUITE_SCHEMA_VERSION = "rebot.fault-suite/1"
 BUNDLE_SCHEMA_VERSION = "rebot.parallel/1"
 
 CHECK_IDS = (
@@ -1594,3 +1596,354 @@ def validate_episode(bundle: dict, config: dict | None = None) -> dict:
         "errors": errors,
     }
     return _scrub_nonfinite(report)
+
+
+# ---------------------------------------------------------------------------
+# Controlled fault suite
+# ---------------------------------------------------------------------------
+
+
+def _fault_evidence(report: dict) -> tuple[set[str], set[tuple[str, str]]]:
+    """Return observed codes and (code, sample_id) pairs from evaluated findings."""
+
+    observed: set[str] = set()
+    pairs: set[tuple[str, str]] = set()
+    if not isinstance(report, dict):
+        return observed, pairs
+    for check in report.get("checks", []):
+        if not isinstance(check, dict):
+            continue
+        evaluated = check.get("state") == "evaluated"
+        for finding in check.get("findings", []):
+            if not isinstance(finding, dict):
+                continue
+            code = finding.get("code")
+            if not isinstance(code, str):
+                continue
+            observed.add(code)
+            if not evaluated:
+                continue
+            for sample_id in finding.get("sample_ids", []) or []:
+                if isinstance(sample_id, str):
+                    pairs.add((code, sample_id))
+    return observed, pairs
+
+
+def _fault_case_config(config: dict | None, run_id: str) -> dict:
+    case_config: dict = {"run_id": run_id}
+    if isinstance(config, dict):
+        if "required_checks" in config:
+            case_config["required_checks"] = copy.deepcopy(config["required_checks"])
+        if "gap_factor" in config:
+            case_config["gap_factor"] = copy.deepcopy(config["gap_factor"])
+    return case_config
+
+
+def _skipped_fault_case(case_id: str, expected_code: str, reason: str) -> dict:
+    return {
+        "case_id": case_id,
+        "expected_code": expected_code,
+        "injected_sample_ids": [],
+        "observed_codes": [],
+        "outcome": "skipped",
+        "reason": reason,
+        "report": None,
+    }
+
+
+def _fault_case_result(
+    case_id: str,
+    expected_code: str,
+    injected_sample_ids: list[str],
+    report: dict | None,
+    baseline_pairs: set[tuple[str, str]],
+    error: str | None = None,
+) -> dict:
+    if error is not None:
+        return {
+            "case_id": case_id,
+            "expected_code": expected_code,
+            "injected_sample_ids": list(injected_sample_ids),
+            "observed_codes": [],
+            "outcome": "error",
+            "reason": error,
+            "report": None,
+        }
+
+    observed, pairs = _fault_evidence(report)
+    fresh = [
+        sample_id
+        for sample_id in injected_sample_ids
+        if (expected_code, sample_id) in pairs
+        and (expected_code, sample_id) not in baseline_pairs
+    ]
+    if fresh:
+        outcome = "detected"
+        reason = f"{expected_code} observed on injected sample(s): {', '.join(fresh)}"
+    else:
+        outcome = "missed"
+        if expected_code in observed:
+            reason = (
+                f"{expected_code} was observed, but not on the injected sample(s): "
+                + ", ".join(injected_sample_ids)
+            )
+        else:
+            reason = (
+                f"{expected_code} was not observed on the injected sample(s): "
+                + ", ".join(injected_sample_ids)
+            )
+    return {
+        "case_id": case_id,
+        "expected_code": expected_code,
+        "injected_sample_ids": list(injected_sample_ids),
+        "observed_codes": sorted(observed),
+        "outcome": outcome,
+        "reason": reason,
+        "report": report,
+    }
+
+
+def _plan_duplicate_timestamp(bundle: dict, baseline_pairs: set[tuple[str, str]]) -> tuple[str, int, str, float] | None:
+    for view in _stream_views(bundle):
+        if not isinstance(view["raw"], dict):
+            continue
+        samples = view["samples"]
+        if len(samples) < 2:
+            continue
+        if any(_finite_or_none(sample["t_s"]) is None for sample in samples):
+            # A single missing/invalid timestamp blocks this stream's timing
+            # check, so a duplicate could not be observed as injected.
+            continue
+        for index in range(1, len(samples)):
+            prev_t = _finite_or_none(samples[index - 1]["t_s"])
+            curr_t = _finite_or_none(samples[index]["t_s"])
+            if prev_t is None or curr_t is None or curr_t <= prev_t:
+                continue
+            sample_id = samples[index]["sample_id"]
+            if ("timing.non_monotonic", sample_id) in baseline_pairs:
+                continue
+            return view["stream_id"], index, sample_id, prev_t
+    return None
+
+
+def _plan_wire_null_action(bundle: dict, baseline_pairs: set[tuple[str, str]]) -> tuple[int, int, str] | None:
+    for view in _stream_views(bundle):
+        if view["stream_id"] != "action" or not isinstance(view["raw"], dict):
+            continue
+        for sample in view["samples"]:
+            sample_id = sample["sample_id"]
+            if ("finite.invalid_action", sample_id) in baseline_pairs:
+                continue
+            values = sample["values"]
+            if not isinstance(values, list):
+                continue
+            for value_index, value in enumerate(values):
+                number = _coerce_float(value)
+                if number is not None and math.isfinite(number):
+                    return sample["index"], value_index, sample_id
+    return None
+
+
+def _plan_truncated_action(bundle: dict, baseline_pairs: set[tuple[str, str]]) -> tuple[int, str] | None:
+    for view in _stream_views(bundle):
+        if view["stream_id"] != "action" or not isinstance(view["raw"], dict):
+            continue
+        raw = view["raw"]
+        names = raw.get("names")
+        units = raw.get("units")
+        if isinstance(names, list):
+            dimension = len(names)
+        elif isinstance(units, list):
+            dimension = len(units)
+        else:
+            continue
+        if dimension < 1:
+            continue
+        for sample in view["samples"]:
+            sample_id = sample["sample_id"]
+            if ("schema.invalid_shape", sample_id) in baseline_pairs:
+                continue
+            values = sample["values"]
+            if isinstance(values, list) and len(values) == dimension:
+                return sample["index"], sample_id
+    return None
+
+
+def run_fault_suite(bundle: dict, config: dict | None = None) -> dict:
+    """Run three independent controlled perturbations against one baseline.
+
+    Each case validates a deep copy through the same :func:`validate_episode`,
+    matches the expected code on the *injected* sample ID, and reports an honest
+    ``skipped`` outcome when the bundle lacks a usable prerequisite. The input
+    bundle is never mutated and no source files are read or written.
+    """
+
+    normalized = _normalize_config(config)
+    if normalized.get("run_id"):
+        suite_run_id = normalized["run_id"]
+    else:
+        marker_config = dict(normalized)
+        marker_config["test_mode"] = "controlled_faults"
+        suite_run_id = _derive_run_id(bundle, marker_config)
+
+    baseline_report = validate_episode(
+        copy.deepcopy(bundle),
+        copy.deepcopy(config) if config is not None else None,
+    )
+    _, baseline_pairs = _fault_evidence(baseline_report)
+
+    cases: list[dict] = []
+
+    # 1. Duplicate a valid timestamp in original sample order.
+    duplicate_plan = _plan_duplicate_timestamp(bundle, baseline_pairs)
+    if duplicate_plan is None:
+        cases.append(
+            _skipped_fault_case(
+                "duplicate-timestamp",
+                "timing.non_monotonic",
+                "no stream has an adjacent increasing finite timestamp pair that can be "
+                "duplicated without reusing existing timing evidence",
+            )
+        )
+    else:
+        stream_id, sample_index, sample_id, previous_timestamp = duplicate_plan
+        case_bundle = copy.deepcopy(bundle)
+        try:
+            case_bundle["streams"][stream_id]["samples"][sample_index]["t_s"] = previous_timestamp
+            case_report = validate_episode(
+                case_bundle,
+                _fault_case_config(config, f"{suite_run_id}:duplicate-timestamp"),
+            )
+            error = None
+        except Exception as exc:  # a failed execution is an error, not a detection
+            case_report = None
+            error = f"{type(exc).__name__}: {_safe_text(exc)}"
+        cases.append(
+            _fault_case_result(
+                "duplicate-timestamp",
+                "timing.non_monotonic",
+                [sample_id],
+                case_report,
+                baseline_pairs,
+                error,
+            )
+        )
+
+    # 2. Replace a finite action value with wire null plus a NaN quality event.
+    null_plan = _plan_wire_null_action(bundle, baseline_pairs)
+    quality_events = bundle.get("quality_events") if isinstance(bundle, dict) else None
+    if null_plan is None:
+        cases.append(
+            _skipped_fault_case(
+                "wire-null-action",
+                "finite.invalid_action",
+                "no action sample has a finite value available to replace with a wire null",
+            )
+        )
+    elif quality_events is not None and not isinstance(quality_events, list):
+        cases.append(
+            _skipped_fault_case(
+                "wire-null-action",
+                "finite.invalid_action",
+                "quality_events is not a list, so a corresponding NaN event cannot be added",
+            )
+        )
+    else:
+        sample_index, value_index, sample_id = null_plan
+        case_bundle = copy.deepcopy(bundle)
+        try:
+            if "quality_events" not in case_bundle or case_bundle.get("quality_events") is None:
+                case_bundle["quality_events"] = []
+            case_bundle["streams"]["action"]["samples"][sample_index]["values"][value_index] = None
+            case_bundle["quality_events"].append(
+                {
+                    "stream": "action",
+                    "sample_id": sample_id,
+                    "field": f"values[{value_index}]",
+                    "kind": "nonfinite",
+                    "raw_value": "NaN",
+                }
+            )
+            case_report = validate_episode(
+                case_bundle,
+                _fault_case_config(config, f"{suite_run_id}:wire-null-action"),
+            )
+            error = None
+        except Exception as exc:
+            case_report = None
+            error = f"{type(exc).__name__}: {_safe_text(exc)}"
+        cases.append(
+            _fault_case_result(
+                "wire-null-action",
+                "finite.invalid_action",
+                [sample_id],
+                case_report,
+                baseline_pairs,
+                error,
+            )
+        )
+
+    # 3. Truncate a compatible action vector by one channel.
+    shape_plan = _plan_truncated_action(bundle, baseline_pairs)
+    if shape_plan is None:
+        cases.append(
+            _skipped_fault_case(
+                "truncated-action-vector",
+                "schema.invalid_shape",
+                "no action sample has a declared channel dimension and a compatible "
+                "vector available to truncate",
+            )
+        )
+    else:
+        sample_index, sample_id = shape_plan
+        case_bundle = copy.deepcopy(bundle)
+        try:
+            values = case_bundle["streams"]["action"]["samples"][sample_index]["values"]
+            case_bundle["streams"]["action"]["samples"][sample_index]["values"] = values[:-1]
+            case_report = validate_episode(
+                case_bundle,
+                _fault_case_config(config, f"{suite_run_id}:truncated-action-vector"),
+            )
+            error = None
+        except Exception as exc:
+            case_report = None
+            error = f"{type(exc).__name__}: {_safe_text(exc)}"
+        cases.append(
+            _fault_case_result(
+                "truncated-action-vector",
+                "schema.invalid_shape",
+                [sample_id],
+                case_report,
+                baseline_pairs,
+                error,
+            )
+        )
+
+    detected = sum(1 for case in cases if case["outcome"] == "detected")
+    missed = sum(1 for case in cases if case["outcome"] == "missed")
+    skipped = sum(1 for case in cases if case["outcome"] == "skipped")
+    errors = sum(1 for case in cases if case["outcome"] == "error")
+    summary = {
+        "eligible": detected + missed,
+        "detected": detected,
+        "missed": missed,
+        "skipped": skipped,
+        "errors": errors,
+    }
+
+    episode_key = baseline_report.get("episode_key") if isinstance(baseline_report, dict) else None
+    if not isinstance(episode_key, str):
+        episode_key = None
+
+    return _scrub_nonfinite(
+        {
+            "schema_version": FAULT_SUITE_SCHEMA_VERSION,
+            "run_id": suite_run_id,
+            "episode_key": episode_key,
+            "test_mode": "controlled_faults",
+            "baseline_report": baseline_report,
+            "cases": cases,
+            "summary": summary,
+            "training_eligible": False,
+        }
+    )
