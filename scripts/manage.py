@@ -169,9 +169,14 @@ def preflight_browser(root: Path, sources: Path, workspace: Path) -> int:
     spec.loader.exec_module(module)
     try:
         registrations = module.load_sources(sources)
-        pipeline, validator, harness = module.compose(registrations, workspace, repo_root=root)
-        if validator is None or harness is None:
-            raise LauncherError("A real validator or harness is missing. Rerun setup; no fakes are used.")
+        pipeline, validator, harness, fault_runner = module.compose(
+            registrations, workspace, repo_root=root
+        )
+        if validator is None or harness is None or fault_runner is None:
+            raise LauncherError(
+                "A real validator, fault runner, or harness is missing. "
+                "Rerun setup; no fakes are used."
+            )
         episodes = pipeline.list_episodes()
         if not episodes:
             raise LauncherError("No episodes were registered. Rerun download_dataset.")
@@ -226,7 +231,7 @@ def run_browser(root: Path, sources: Path, workspace: Path, port: int,
     command = [
         str(python), str(root / "02_episode_review" / "run.py"),
         "--sources", str(sources), "--workspace", str(workspace),
-        "--host", "127.0.0.1", "--port", str(port),
+        "--host", "127.0.0.1", "--port", str(port), "--demo",
     ]
     print(f"Starting real review services for {count} episodes. Workspace: {workspace}", flush=True)
     process = subprocess.Popen(command, cwd=root)
