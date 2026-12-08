@@ -1,0 +1,924 @@
+{
+  "baseline_report": {
+    "checks": [
+      {
+        "check_id": "schema",
+        "findings": [],
+        "metrics": {
+          "cameras_total": 2,
+          "duplicate_sample_ids": 0,
+          "empty_streams": 0,
+          "invalid_shape_findings": 0,
+          "malformed_quality_events": 0,
+          "missing_field_findings": 0,
+          "quality_events_total": 0,
+          "samples_total": 630,
+          "streams_total": 2,
+          "streams_with_samples": 2
+        },
+        "reason": "envelope, channel, and sample structure are valid",
+        "required": true,
+        "severity": "pass",
+        "state": "evaluated"
+      },
+      {
+        "check_id": "finite",
+        "findings": [],
+        "metrics": {
+          "invalid_samples": 0,
+          "invalid_timestamp_samples": 0,
+          "invalid_value_fields": 0,
+          "invalid_value_samples": 0,
+          "quality_events_available": 0,
+          "samples_checked": 630,
+          "streams_checked": 2
+        },
+        "reason": "state, action, and timestamp tokens are finite",
+        "required": true,
+        "severity": "pass",
+        "state": "evaluated"
+      },
+      {
+        "check_id": "timing",
+        "findings": [],
+        "metrics": {
+          "clock_reset_pairs": 0,
+          "declared_duration_s": 10.5,
+          "expected_interval_s": 0.03333333333333333,
+          "frame_index_gaps": 0,
+          "frame_index_pairs_checked": 628,
+          "gap_threshold_s": 0.05,
+          "max_gap_s": 0.033333778381347656,
+          "non_monotonic_pairs": 0,
+          "observed_span_minus_declared_s": -0.033333778381347656,
+          "observed_span_s": 10.466666221618652,
+          "per_stream": {
+            "action": {
+              "clock_reset_pairs": 0,
+              "expected_interval_s": 0.03333333333333333,
+              "frame_index_gaps": 0,
+              "frame_index_pairs_checked": 314,
+              "gap_threshold_s": 0.05,
+              "max_gap_s": 0.033333778381347656,
+              "nominal_rate_hz": 30.0,
+              "non_monotonic_pairs": 0,
+              "rate_metrics_available": true,
+              "samples_timed": 315,
+              "timestamp_gaps": 0
+            },
+            "state": {
+              "clock_reset_pairs": 0,
+              "expected_interval_s": 0.03333333333333333,
+              "frame_index_gaps": 0,
+              "frame_index_pairs_checked": 314,
+              "gap_threshold_s": 0.05,
+              "max_gap_s": 0.033333778381347656,
+              "nominal_rate_hz": 30.0,
+              "non_monotonic_pairs": 0,
+              "rate_metrics_available": true,
+              "samples_timed": 315,
+              "timestamp_gaps": 0
+            }
+          },
+          "rate_metrics_available": true,
+          "samples_timed": 630,
+          "streams_blocked_invalid_timestamp": 0,
+          "streams_evaluated": 2,
+          "streams_insufficient_samples": 0,
+          "streams_missing_nominal_rate": [],
+          "streams_with_known_rate": 2,
+          "streams_with_unknown_rate": 0,
+          "timestamp_gaps": 0
+        },
+        "reason": "timestamps and frame indices are consistent in original sample order",
+        "required": true,
+        "severity": "pass",
+        "state": "evaluated"
+      },
+      {
+        "check_id": "media_presence",
+        "findings": [],
+        "metrics": {
+          "cameras_available": 2,
+          "cameras_missing": 0,
+          "cameras_total": 2,
+          "cameras_unknown": 0,
+          "mapping_metadata_only": 2,
+          "mapping_unknown": 0,
+          "mapping_verified": 0
+        },
+        "reason": "all declared cameras are available; one or more camera mappings are unverified",
+        "required": false,
+        "severity": "pass",
+        "state": "evaluated"
+      },
+      {
+        "check_id": "joint_limits",
+        "findings": [
+          {
+            "code": "prerequisite.missing_profile",
+            "interval": null,
+            "measured": null,
+            "message": "joint limits require a verified per-channel physical profile; none is supplied in this release",
+            "sample_ids": [],
+            "stream": null,
+            "threshold": null,
+            "unit": null
+          }
+        ],
+        "metrics": {},
+        "reason": "joint limits require a verified per-channel physical profile; none is supplied in this release",
+        "required": false,
+        "severity": null,
+        "state": "skipped"
+      },
+      {
+        "check_id": "motion",
+        "findings": [
+          {
+            "code": "prerequisite.missing_profile",
+            "interval": null,
+            "measured": null,
+            "message": "motion/derivative metrics are deferred until comparable units and enough samples are verified",
+            "sample_ids": [],
+            "stream": null,
+            "threshold": null,
+            "unit": null
+          }
+        ],
+        "metrics": {},
+        "reason": "motion/derivative metrics are deferred until comparable units and enough samples are verified",
+        "required": false,
+        "severity": null,
+        "state": "skipped"
+      },
+      {
+        "check_id": "tracking",
+        "findings": [
+          {
+            "code": "prerequisite.missing_profile",
+            "interval": null,
+            "measured": null,
+            "message": "tracking requires declared comparable state/action channels and a verified clock mapping",
+            "sample_ids": [],
+            "stream": null,
+            "threshold": null,
+            "unit": null
+          }
+        ],
+        "metrics": {},
+        "reason": "tracking requires declared comparable state/action channels and a verified clock mapping",
+        "required": false,
+        "severity": null,
+        "state": "skipped"
+      }
+    ],
+    "coverage": {
+      "complete": true,
+      "error": [],
+      "evaluated": [
+        "schema",
+        "finite",
+        "timing",
+        "media_presence"
+      ],
+      "required_checks": [
+        "schema",
+        "finite",
+        "timing"
+      ],
+      "skipped": [
+        "joint_limits",
+        "motion",
+        "tracking"
+      ],
+      "unknown_required_checks": []
+    },
+    "episode_key": "ep-1615de0c63d469bb970e7fe6",
+    "errors": [],
+    "integrity_status": "pass",
+    "outcome": "unknown",
+    "run_id": "integration-faults-1",
+    "schema_version": "rebot.validation/1",
+    "training_eligibility": "undecided"
+  },
+  "cases": [
+    {
+      "case_id": "duplicate-timestamp",
+      "expected_code": "timing.non_monotonic",
+      "injected_sample_ids": [
+        "state-1"
+      ],
+      "observed_codes": [
+        "prerequisite.missing_profile",
+        "timing.non_monotonic",
+        "timing.timestamp_gap"
+      ],
+      "outcome": "detected",
+      "reason": "timing.non_monotonic observed on injected sample(s): state-1",
+      "report": {
+        "checks": [
+          {
+            "check_id": "schema",
+            "findings": [],
+            "metrics": {
+              "cameras_total": 2,
+              "duplicate_sample_ids": 0,
+              "empty_streams": 0,
+              "invalid_shape_findings": 0,
+              "malformed_quality_events": 0,
+              "missing_field_findings": 0,
+              "quality_events_total": 0,
+              "samples_total": 630,
+              "streams_total": 2,
+              "streams_with_samples": 2
+            },
+            "reason": "envelope, channel, and sample structure are valid",
+            "required": true,
+            "severity": "pass",
+            "state": "evaluated"
+          },
+          {
+            "check_id": "finite",
+            "findings": [],
+            "metrics": {
+              "invalid_samples": 0,
+              "invalid_timestamp_samples": 0,
+              "invalid_value_fields": 0,
+              "invalid_value_samples": 0,
+              "quality_events_available": 0,
+              "samples_checked": 630,
+              "streams_checked": 2
+            },
+            "reason": "state, action, and timestamp tokens are finite",
+            "required": true,
+            "severity": "pass",
+            "state": "evaluated"
+          },
+          {
+            "check_id": "timing",
+            "findings": [
+              {
+                "code": "timing.non_monotonic",
+                "interval": null,
+                "measured": 0.0,
+                "message": "timestamp repeats in original sample order (delta 0 s)",
+                "sample_ids": [
+                  "state-0",
+                  "state-1"
+                ],
+                "stream": "state",
+                "threshold": 0.0,
+                "unit": "s"
+              },
+              {
+                "code": "timing.timestamp_gap",
+                "interval": {
+                  "end_s": 0.06666667014360428,
+                  "start_s": 0.0
+                },
+                "measured": 0.06666667014360428,
+                "message": "observed timestamp gap 0.0666667 s exceeds 0.05 s",
+                "sample_ids": [
+                  "state-1",
+                  "state-2"
+                ],
+                "stream": "state",
+                "threshold": 0.05,
+                "unit": "s"
+              }
+            ],
+            "metrics": {
+              "clock_reset_pairs": 0,
+              "declared_duration_s": 10.5,
+              "expected_interval_s": 0.03333333333333333,
+              "frame_index_gaps": 0,
+              "frame_index_pairs_checked": 628,
+              "gap_threshold_s": 0.05,
+              "max_gap_s": 0.06666667014360428,
+              "non_monotonic_pairs": 1,
+              "observed_span_minus_declared_s": -0.033333778381347656,
+              "observed_span_s": 10.466666221618652,
+              "per_stream": {
+                "action": {
+                  "clock_reset_pairs": 0,
+                  "expected_interval_s": 0.03333333333333333,
+                  "frame_index_gaps": 0,
+                  "frame_index_pairs_checked": 314,
+                  "gap_threshold_s": 0.05,
+                  "max_gap_s": 0.033333778381347656,
+                  "nominal_rate_hz": 30.0,
+                  "non_monotonic_pairs": 0,
+                  "rate_metrics_available": true,
+                  "samples_timed": 315,
+                  "timestamp_gaps": 0
+                },
+                "state": {
+                  "clock_reset_pairs": 0,
+                  "expected_interval_s": 0.03333333333333333,
+                  "frame_index_gaps": 0,
+                  "frame_index_pairs_checked": 314,
+                  "gap_threshold_s": 0.05,
+                  "max_gap_s": 0.06666667014360428,
+                  "nominal_rate_hz": 30.0,
+                  "non_monotonic_pairs": 1,
+                  "rate_metrics_available": true,
+                  "samples_timed": 315,
+                  "timestamp_gaps": 1
+                }
+              },
+              "rate_metrics_available": true,
+              "samples_timed": 630,
+              "streams_blocked_invalid_timestamp": 0,
+              "streams_evaluated": 2,
+              "streams_insufficient_samples": 0,
+              "streams_missing_nominal_rate": [],
+              "streams_with_known_rate": 2,
+              "streams_with_unknown_rate": 0,
+              "timestamp_gaps": 1
+            },
+            "reason": "2 timing finding(s)",
+            "required": true,
+            "severity": "fail",
+            "state": "evaluated"
+          },
+          {
+            "check_id": "media_presence",
+            "findings": [],
+            "metrics": {
+              "cameras_available": 2,
+              "cameras_missing": 0,
+              "cameras_total": 2,
+              "cameras_unknown": 0,
+              "mapping_metadata_only": 2,
+              "mapping_unknown": 0,
+              "mapping_verified": 0
+            },
+            "reason": "all declared cameras are available; one or more camera mappings are unverified",
+            "required": false,
+            "severity": "pass",
+            "state": "evaluated"
+          },
+          {
+            "check_id": "joint_limits",
+            "findings": [
+              {
+                "code": "prerequisite.missing_profile",
+                "interval": null,
+                "measured": null,
+                "message": "joint limits require a verified per-channel physical profile; none is supplied in this release",
+                "sample_ids": [],
+                "stream": null,
+                "threshold": null,
+                "unit": null
+              }
+            ],
+            "metrics": {},
+            "reason": "joint limits require a verified per-channel physical profile; none is supplied in this release",
+            "required": false,
+            "severity": null,
+            "state": "skipped"
+          },
+          {
+            "check_id": "motion",
+            "findings": [
+              {
+                "code": "prerequisite.missing_profile",
+                "interval": null,
+                "measured": null,
+                "message": "motion/derivative metrics are deferred until comparable units and enough samples are verified",
+                "sample_ids": [],
+                "stream": null,
+                "threshold": null,
+                "unit": null
+              }
+            ],
+            "metrics": {},
+            "reason": "motion/derivative metrics are deferred until comparable units and enough samples are verified",
+            "required": false,
+            "severity": null,
+            "state": "skipped"
+          },
+          {
+            "check_id": "tracking",
+            "findings": [
+              {
+                "code": "prerequisite.missing_profile",
+                "interval": null,
+                "measured": null,
+                "message": "tracking requires declared comparable state/action channels and a verified clock mapping",
+                "sample_ids": [],
+                "stream": null,
+                "threshold": null,
+                "unit": null
+              }
+            ],
+            "metrics": {},
+            "reason": "tracking requires declared comparable state/action channels and a verified clock mapping",
+            "required": false,
+            "severity": null,
+            "state": "skipped"
+          }
+        ],
+        "coverage": {
+          "complete": true,
+          "error": [],
+          "evaluated": [
+            "schema",
+            "finite",
+            "timing",
+            "media_presence"
+          ],
+          "required_checks": [
+            "schema",
+            "finite",
+            "timing"
+          ],
+          "skipped": [
+            "joint_limits",
+            "motion",
+            "tracking"
+          ],
+          "unknown_required_checks": []
+        },
+        "episode_key": "ep-1615de0c63d469bb970e7fe6",
+        "errors": [],
+        "integrity_status": "fail",
+        "outcome": "unknown",
+        "run_id": "integration-faults-1:duplicate-timestamp",
+        "schema_version": "rebot.validation/1",
+        "training_eligibility": "undecided"
+      }
+    },
+    {
+      "case_id": "wire-null-action",
+      "expected_code": "finite.invalid_action",
+      "injected_sample_ids": [
+        "action-0"
+      ],
+      "observed_codes": [
+        "finite.invalid_action",
+        "prerequisite.missing_profile"
+      ],
+      "outcome": "detected",
+      "reason": "finite.invalid_action observed on injected sample(s): action-0",
+      "report": {
+        "checks": [
+          {
+            "check_id": "schema",
+            "findings": [],
+            "metrics": {
+              "cameras_total": 2,
+              "duplicate_sample_ids": 0,
+              "empty_streams": 0,
+              "invalid_shape_findings": 0,
+              "malformed_quality_events": 0,
+              "missing_field_findings": 0,
+              "quality_events_total": 1,
+              "samples_total": 630,
+              "streams_total": 2,
+              "streams_with_samples": 2
+            },
+            "reason": "envelope, channel, and sample structure are valid",
+            "required": true,
+            "severity": "pass",
+            "state": "evaluated"
+          },
+          {
+            "check_id": "finite",
+            "findings": [
+              {
+                "code": "finite.invalid_action",
+                "interval": null,
+                "measured": 1,
+                "message": "non-finite or invalid value(s) at values[0] (NaN)",
+                "sample_ids": [
+                  "action-0"
+                ],
+                "stream": "action",
+                "threshold": 0,
+                "unit": "values"
+              }
+            ],
+            "metrics": {
+              "invalid_samples": 1,
+              "invalid_timestamp_samples": 0,
+              "invalid_value_fields": 1,
+              "invalid_value_samples": 1,
+              "quality_events_available": 1,
+              "samples_checked": 630,
+              "streams_checked": 2
+            },
+            "reason": "1 invalid-value finding(s)",
+            "required": true,
+            "severity": "fail",
+            "state": "evaluated"
+          },
+          {
+            "check_id": "timing",
+            "findings": [],
+            "metrics": {
+              "clock_reset_pairs": 0,
+              "declared_duration_s": 10.5,
+              "expected_interval_s": 0.03333333333333333,
+              "frame_index_gaps": 0,
+              "frame_index_pairs_checked": 628,
+              "gap_threshold_s": 0.05,
+              "max_gap_s": 0.033333778381347656,
+              "non_monotonic_pairs": 0,
+              "observed_span_minus_declared_s": -0.033333778381347656,
+              "observed_span_s": 10.466666221618652,
+              "per_stream": {
+                "action": {
+                  "clock_reset_pairs": 0,
+                  "expected_interval_s": 0.03333333333333333,
+                  "frame_index_gaps": 0,
+                  "frame_index_pairs_checked": 314,
+                  "gap_threshold_s": 0.05,
+                  "max_gap_s": 0.033333778381347656,
+                  "nominal_rate_hz": 30.0,
+                  "non_monotonic_pairs": 0,
+                  "rate_metrics_available": true,
+                  "samples_timed": 315,
+                  "timestamp_gaps": 0
+                },
+                "state": {
+                  "clock_reset_pairs": 0,
+                  "expected_interval_s": 0.03333333333333333,
+                  "frame_index_gaps": 0,
+                  "frame_index_pairs_checked": 314,
+                  "gap_threshold_s": 0.05,
+                  "max_gap_s": 0.033333778381347656,
+                  "nominal_rate_hz": 30.0,
+                  "non_monotonic_pairs": 0,
+                  "rate_metrics_available": true,
+                  "samples_timed": 315,
+                  "timestamp_gaps": 0
+                }
+              },
+              "rate_metrics_available": true,
+              "samples_timed": 630,
+              "streams_blocked_invalid_timestamp": 0,
+              "streams_evaluated": 2,
+              "streams_insufficient_samples": 0,
+              "streams_missing_nominal_rate": [],
+              "streams_with_known_rate": 2,
+              "streams_with_unknown_rate": 0,
+              "timestamp_gaps": 0
+            },
+            "reason": "timestamps and frame indices are consistent in original sample order",
+            "required": true,
+            "severity": "pass",
+            "state": "evaluated"
+          },
+          {
+            "check_id": "media_presence",
+            "findings": [],
+            "metrics": {
+              "cameras_available": 2,
+              "cameras_missing": 0,
+              "cameras_total": 2,
+              "cameras_unknown": 0,
+              "mapping_metadata_only": 2,
+              "mapping_unknown": 0,
+              "mapping_verified": 0
+            },
+            "reason": "all declared cameras are available; one or more camera mappings are unverified",
+            "required": false,
+            "severity": "pass",
+            "state": "evaluated"
+          },
+          {
+            "check_id": "joint_limits",
+            "findings": [
+              {
+                "code": "prerequisite.missing_profile",
+                "interval": null,
+                "measured": null,
+                "message": "joint limits require a verified per-channel physical profile; none is supplied in this release",
+                "sample_ids": [],
+                "stream": null,
+                "threshold": null,
+                "unit": null
+              }
+            ],
+            "metrics": {},
+            "reason": "joint limits require a verified per-channel physical profile; none is supplied in this release",
+            "required": false,
+            "severity": null,
+            "state": "skipped"
+          },
+          {
+            "check_id": "motion",
+            "findings": [
+              {
+                "code": "prerequisite.missing_profile",
+                "interval": null,
+                "measured": null,
+                "message": "motion/derivative metrics are deferred until comparable units and enough samples are verified",
+                "sample_ids": [],
+                "stream": null,
+                "threshold": null,
+                "unit": null
+              }
+            ],
+            "metrics": {},
+            "reason": "motion/derivative metrics are deferred until comparable units and enough samples are verified",
+            "required": false,
+            "severity": null,
+            "state": "skipped"
+          },
+          {
+            "check_id": "tracking",
+            "findings": [
+              {
+                "code": "prerequisite.missing_profile",
+                "interval": null,
+                "measured": null,
+                "message": "tracking requires declared comparable state/action channels and a verified clock mapping",
+                "sample_ids": [],
+                "stream": null,
+                "threshold": null,
+                "unit": null
+              }
+            ],
+            "metrics": {},
+            "reason": "tracking requires declared comparable state/action channels and a verified clock mapping",
+            "required": false,
+            "severity": null,
+            "state": "skipped"
+          }
+        ],
+        "coverage": {
+          "complete": true,
+          "error": [],
+          "evaluated": [
+            "schema",
+            "finite",
+            "timing",
+            "media_presence"
+          ],
+          "required_checks": [
+            "schema",
+            "finite",
+            "timing"
+          ],
+          "skipped": [
+            "joint_limits",
+            "motion",
+            "tracking"
+          ],
+          "unknown_required_checks": []
+        },
+        "episode_key": "ep-1615de0c63d469bb970e7fe6",
+        "errors": [],
+        "integrity_status": "fail",
+        "outcome": "unknown",
+        "run_id": "integration-faults-1:wire-null-action",
+        "schema_version": "rebot.validation/1",
+        "training_eligibility": "undecided"
+      }
+    },
+    {
+      "case_id": "truncated-action-vector",
+      "expected_code": "schema.invalid_shape",
+      "injected_sample_ids": [
+        "action-0"
+      ],
+      "observed_codes": [
+        "prerequisite.missing_profile",
+        "schema.invalid_shape"
+      ],
+      "outcome": "detected",
+      "reason": "schema.invalid_shape observed on injected sample(s): action-0",
+      "report": {
+        "checks": [
+          {
+            "check_id": "schema",
+            "findings": [
+              {
+                "code": "schema.invalid_shape",
+                "interval": null,
+                "measured": 5,
+                "message": "sample vector dimension does not match the channel declaration",
+                "sample_ids": [
+                  "action-0"
+                ],
+                "stream": "action",
+                "threshold": 6,
+                "unit": "channels"
+              }
+            ],
+            "metrics": {
+              "cameras_total": 2,
+              "duplicate_sample_ids": 0,
+              "empty_streams": 0,
+              "invalid_shape_findings": 1,
+              "malformed_quality_events": 0,
+              "missing_field_findings": 0,
+              "quality_events_total": 0,
+              "samples_total": 630,
+              "streams_total": 2,
+              "streams_with_samples": 2
+            },
+            "reason": "1 schema finding(s)",
+            "required": true,
+            "severity": "fail",
+            "state": "evaluated"
+          },
+          {
+            "check_id": "finite",
+            "findings": [],
+            "metrics": {
+              "invalid_samples": 0,
+              "invalid_timestamp_samples": 0,
+              "invalid_value_fields": 0,
+              "invalid_value_samples": 0,
+              "quality_events_available": 0,
+              "samples_checked": 630,
+              "streams_checked": 2
+            },
+            "reason": "state, action, and timestamp tokens are finite",
+            "required": true,
+            "severity": "pass",
+            "state": "evaluated"
+          },
+          {
+            "check_id": "timing",
+            "findings": [],
+            "metrics": {
+              "clock_reset_pairs": 0,
+              "declared_duration_s": 10.5,
+              "expected_interval_s": 0.03333333333333333,
+              "frame_index_gaps": 0,
+              "frame_index_pairs_checked": 628,
+              "gap_threshold_s": 0.05,
+              "max_gap_s": 0.033333778381347656,
+              "non_monotonic_pairs": 0,
+              "observed_span_minus_declared_s": -0.033333778381347656,
+              "observed_span_s": 10.466666221618652,
+              "per_stream": {
+                "action": {
+                  "clock_reset_pairs": 0,
+                  "expected_interval_s": 0.03333333333333333,
+                  "frame_index_gaps": 0,
+                  "frame_index_pairs_checked": 314,
+                  "gap_threshold_s": 0.05,
+                  "max_gap_s": 0.033333778381347656,
+                  "nominal_rate_hz": 30.0,
+                  "non_monotonic_pairs": 0,
+                  "rate_metrics_available": true,
+                  "samples_timed": 315,
+                  "timestamp_gaps": 0
+                },
+                "state": {
+                  "clock_reset_pairs": 0,
+                  "expected_interval_s": 0.03333333333333333,
+                  "frame_index_gaps": 0,
+                  "frame_index_pairs_checked": 314,
+                  "gap_threshold_s": 0.05,
+                  "max_gap_s": 0.033333778381347656,
+                  "nominal_rate_hz": 30.0,
+                  "non_monotonic_pairs": 0,
+                  "rate_metrics_available": true,
+                  "samples_timed": 315,
+                  "timestamp_gaps": 0
+                }
+              },
+              "rate_metrics_available": true,
+              "samples_timed": 630,
+              "streams_blocked_invalid_timestamp": 0,
+              "streams_evaluated": 2,
+              "streams_insufficient_samples": 0,
+              "streams_missing_nominal_rate": [],
+              "streams_with_known_rate": 2,
+              "streams_with_unknown_rate": 0,
+              "timestamp_gaps": 0
+            },
+            "reason": "timestamps and frame indices are consistent in original sample order",
+            "required": true,
+            "severity": "pass",
+            "state": "evaluated"
+          },
+          {
+            "check_id": "media_presence",
+            "findings": [],
+            "metrics": {
+              "cameras_available": 2,
+              "cameras_missing": 0,
+              "cameras_total": 2,
+              "cameras_unknown": 0,
+              "mapping_metadata_only": 2,
+              "mapping_unknown": 0,
+              "mapping_verified": 0
+            },
+            "reason": "all declared cameras are available; one or more camera mappings are unverified",
+            "required": false,
+            "severity": "pass",
+            "state": "evaluated"
+          },
+          {
+            "check_id": "joint_limits",
+            "findings": [
+              {
+                "code": "prerequisite.missing_profile",
+                "interval": null,
+                "measured": null,
+                "message": "joint limits require a verified per-channel physical profile; none is supplied in this release",
+                "sample_ids": [],
+                "stream": null,
+                "threshold": null,
+                "unit": null
+              }
+            ],
+            "metrics": {},
+            "reason": "joint limits require a verified per-channel physical profile; none is supplied in this release",
+            "required": false,
+            "severity": null,
+            "state": "skipped"
+          },
+          {
+            "check_id": "motion",
+            "findings": [
+              {
+                "code": "prerequisite.missing_profile",
+                "interval": null,
+                "measured": null,
+                "message": "motion/derivative metrics are deferred until comparable units and enough samples are verified",
+                "sample_ids": [],
+                "stream": null,
+                "threshold": null,
+                "unit": null
+              }
+            ],
+            "metrics": {},
+            "reason": "motion/derivative metrics are deferred until comparable units and enough samples are verified",
+            "required": false,
+            "severity": null,
+            "state": "skipped"
+          },
+          {
+            "check_id": "tracking",
+            "findings": [
+              {
+                "code": "prerequisite.missing_profile",
+                "interval": null,
+                "measured": null,
+                "message": "tracking requires declared comparable state/action channels and a verified clock mapping",
+                "sample_ids": [],
+                "stream": null,
+                "threshold": null,
+                "unit": null
+              }
+            ],
+            "metrics": {},
+            "reason": "tracking requires declared comparable state/action channels and a verified clock mapping",
+            "required": false,
+            "severity": null,
+            "state": "skipped"
+          }
+        ],
+        "coverage": {
+          "complete": true,
+          "error": [],
+          "evaluated": [
+            "schema",
+            "finite",
+            "timing",
+            "media_presence"
+          ],
+          "required_checks": [
+            "schema",
+            "finite",
+            "timing"
+          ],
+          "skipped": [
+            "joint_limits",
+            "motion",
+            "tracking"
+          ],
+          "unknown_required_checks": []
+        },
+        "episode_key": "ep-1615de0c63d469bb970e7fe6",
+        "errors": [],
+        "integrity_status": "fail",
+        "outcome": "unknown",
+        "run_id": "integration-faults-1:truncated-action-vector",
+        "schema_version": "rebot.validation/1",
+        "training_eligibility": "undecided"
+      }
+    }
+  ],
+  "episode_key": "ep-1615de0c63d469bb970e7fe6",
+  "run_id": "integration-faults-1",
+  "schema_version": "rebot.fault-suite/1",
+  "summary": {
+    "detected": 3,
+    "eligible": 3,
+    "errors": 0,
+    "missed": 0,
+    "skipped": 0
+  },
+  "test_mode": "controlled_faults",
+  "training_eligible": false
+}

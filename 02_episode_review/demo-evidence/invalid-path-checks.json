@@ -1,0 +1,10 @@
+{
+  "missing_episode_status": 404,
+  "missing_export_status": 404,
+  "missing_fault_runner_status": 503,
+  "missing_media_status": 404,
+  "missing_source_error": {
+    "code": "not_found",
+    "message": "registered source root does not exist"
+  }
+}

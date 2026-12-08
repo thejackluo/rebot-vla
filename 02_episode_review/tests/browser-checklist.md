@@ -70,20 +70,38 @@ pipeline/checker/harness siblings. Record browser/OS versions and results in
 - [ ] Fail an audio upload; verify the text/draft and clip remain available
       for retry or discard without a saved approval claim.
 
-## Export and optional features
+## Export, faults, and optional features
 
 - [ ] Preview export and verify included revisions, exclusions/reasons, asset
       references, and missing requirements before saving.
 - [ ] Save and reopen the manifest through its registered media ID; verify no
       local filesystem path is exposed to the browser.
-- [ ] With checker/harness composed, run validation and a mock request; verify
-      immutable evidence is visible, mode is `mock`, and execution is disabled.
-- [ ] Start validation, harness, or export and switch episodes before it
-      returns; verify the result cannot appear under the new episode.
+- [ ] Reopen the saved export by ID, then edit/approve or create another active
+      annotation revision. Confirm the archived record/evidence revisions shown
+      by reopen do not change, and download the manifest plus archived
+      annotation/report JSON.
+- [ ] With checker/fault runner/harness composed, run validation and a mock
+      request; verify immutable evidence is visible, mode is `mock`, and
+      execution is disabled.
+- [ ] Run controlled fault tests. Verify expected-versus-observed codes,
+      eligible/detected/missed/skipped/errors, the injected-copy badge, and the
+      downloadable evidence JSON. Confirm the original media/source hashes are
+      unchanged and the UI never calls public footage corrupt.
+- [ ] Use an episode whose publisher `task_id` is null. Confirm the project
+      task/instruction identity is prefilled/editable, the instruction can be
+      saved and approved, and the harness binds that exact approved revision
+      with `needs_grounding` and `execution_allowed=false`.
+- [ ] Verify label validity is shown separately from recording checks: interval
+      bounds, revision/approval, linked audio, and export eligibility.
+- [ ] With a simulation export registered, confirm population and
+      engine/seed/execution provenance are visible and adapter fixtures are not
+      labeled physical.
+- [ ] Start validation, fault tests, harness, or export and switch episodes
+      before it returns; verify the result cannot appear under the new episode.
 - [ ] Simulate a record-list refresh failure after a successful validation or
       harness run; verify the saved result is still displayed with a warning.
-- [ ] Without checker/harness composed, confirm the corresponding action
-      returns a clear 503 while episode review remains usable.
+- [ ] Without checker/fault runner/harness composed, confirm the corresponding
+      action returns a clear 503 while episode review remains usable.
 
 API tests do not establish browser codec support, real microphone permission,
 track release, target-machine media decoding, or playback timing. Leave those

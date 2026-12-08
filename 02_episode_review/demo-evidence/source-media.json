@@ -1,0 +1,87 @@
+{
+  "episode_count": 10,
+  "episode_key": "ep-1615de0c63d469bb970e7fe6",
+  "media": [
+    {
+      "byte_length": 16248267,
+      "content_type": "video/mp4",
+      "media_id": "media-14abeaba8c025487c761903d",
+      "range_checks": [
+        "bytes=0-1023",
+        "bytes=16247755-"
+      ],
+      "role": "wrist"
+    },
+    {
+      "byte_length": 40285056,
+      "content_type": "video/mp4",
+      "media_id": "media-cc2ffc41e06bb7af3be1d3a0",
+      "range_checks": [
+        "bytes=0-1023",
+        "bytes=40284544-"
+      ],
+      "role": "external"
+    }
+  ],
+  "source": {
+    "hashes": {
+      "data/chunk-000/file-000.parquet": "sha256:ee6b58c2689df7d842fa4666fa99eefe5d8849fe414edb5cf1939c39f1e9969f",
+      "meta/episodes/chunk-000/file-000.parquet": "sha256:1aecb86f0abe7443189994a41d7f44ca4516743fc458cb7bfd9a4b906a6a1d09",
+      "meta/info.json": "sha256:efab3387909bbced656a4004e693ba0168e94af6795f121695a61f7b1af85657",
+      "meta/tasks.parquet": "sha256:abf73ce35a80e2e4ca5d1355ee0f6050f479cee6ddf91830008f568d83d982c9"
+    },
+    "kind": "lerobot",
+    "permissions": "unverified",
+    "population": "physical",
+    "revision": "975f14991f6d944f8ae418512998a66a0151e40a",
+    "source_id": "so101-public"
+  },
+  "streams": {
+    "action": {
+      "names": [
+        "shoulder_pan.pos",
+        "shoulder_lift.pos",
+        "elbow_flex.pos",
+        "wrist_flex.pos",
+        "wrist_roll.pos",
+        "gripper.pos"
+      ],
+      "sample_count": 315,
+      "units": [
+        "deg",
+        "deg",
+        "deg",
+        "deg",
+        "deg",
+        "normalized_percent"
+      ]
+    },
+    "state": {
+      "names": [
+        "shoulder_pan.pos",
+        "shoulder_lift.pos",
+        "elbow_flex.pos",
+        "wrist_flex.pos",
+        "wrist_roll.pos",
+        "gripper.pos"
+      ],
+      "sample_count": 315,
+      "units": [
+        "deg",
+        "deg",
+        "deg",
+        "deg",
+        "deg",
+        "normalized_percent"
+      ]
+    }
+  },
+  "task": {
+    "instruction_id": null,
+    "instruction_revision": null,
+    "native_task_index": 0,
+    "provenance": "lerobot_native_task_table",
+    "task_id": null,
+    "text": "Pick up the vial and place it in the rack"
+  }
+}

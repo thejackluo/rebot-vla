@@ -1,0 +1,9 @@
+{
+  "instruction_record_id": "integration-instruction-1",
+  "instruction_revision": 5,
+  "instruction_text": "Pick up the vial and place it in the rack",
+  "invalid_interval_status": 422,
+  "stale_revision_status": 409,
+  "timed_note_record_id": "integration-test-note",
+  "timed_note_revision": 1
+}

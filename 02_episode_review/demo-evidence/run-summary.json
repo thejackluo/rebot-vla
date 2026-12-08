@@ -1,0 +1,8 @@
+{
+  "episode_count": 10,
+  "episode_key": "ep-1615de0c63d469bb970e7fe6",
+  "note": "Integration-test notes are automated test content, not ground-truth action annotation.",
+  "schema_version": "rebot.integration-evidence/1",
+  "sources_file": "<external source registration; not committed>",
+  "workspace": "<disposable integration workspace; not committed>"
+}

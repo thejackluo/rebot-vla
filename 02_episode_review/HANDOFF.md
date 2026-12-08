@@ -60,23 +60,41 @@ Component requirements: `02_episode_review/requirements.txt`.
 
 ```powershell
 python 02_episode_review/run_tests.py
+python 02_episode_review/run_integration_tests.py `
+  --sources <real-sources.json> --workspace <new-disposable-dir> --evidence-dir <dir>
 node --check 02_episode_review/episode_review/static/app.js
-python -m compileall -q 02_episode_review/episode_review 02_episode_review/run.py 02_episode_review/run_tests.py
+python -m compileall -q 02_episode_review
 ```
 
-Actual result: **41 tests passed**, 0 failures, 0 errors, 0 skipped; JavaScript syntax and Python compilation checks passed.
+Actual result: **41 independent tests passed** (0 failures, 0 errors, 0 skipped) and **6 real-service integration tests passed** (0 failures, 0 errors, 0 skipped); JavaScript syntax and Python compilation checks passed.
 
-Coverage includes route shapes, stale revisions, interval validation, audio upload limits (including a chunked request with no usable Content-Length), range/media reads (open-ended, suffix, past-EOF, multi-range, malformed), non-finite/oversized JSON rejection, recursive export-path scrubbing, header-safe media types, checker/harness result-shape rejection, exact Host/Origin guards, traversal, immutable evidence creation/update blocking, unavailable validator/harness, sanitized unexpected errors, composition root behavior, source-registration validation, duplicate `sys.path` prevention, static UI element IDs, refusal to compose a module from the wrong worktree, clear startup failure for app construction, and a composed launcher + app smoke request.
+Coverage includes route shapes, stale revisions, interval validation, audio upload limits (including a chunked request with no usable Content-Length), range/media reads (open-ended, suffix, past-EOF, multi-range, malformed), non-finite/oversized JSON rejection, recursive export-path scrubbing, header-safe media types, checker/harness/fault result-shape rejection, fault-summary consistency, exact Host/Origin guards, traversal, immutable evidence creation/update blocking, unavailable validator/harness/fault runner, sanitized unexpected errors, composition root behavior, source-registration validation, duplicate `sys.path` prevention, static UI element IDs, refusal to compose a module from the wrong worktree, clear startup failure for app construction, demo-mode source/service preflight, and a composed launcher + app smoke request.
 
-A read-only cross-check against the real Milestone 3 `validate_episode` (`rebot.validation/1`) and Milestone 4 `run_harness` outputs confirmed the new result-shape checks accept those exact contracts.
+A read-only cross-check against the real Milestone 3 `validate_episode` (`rebot.validation/1`), `run_fault_suite`, and Milestone 4 `run_harness` outputs confirmed the result-shape checks accept those exact contracts.
 
 ## Browser/device status
 
-Automated API/static checks passed. The browser checklist exists at `02_episode_review/tests/browser-checklist.md`, but actual target-browser microphone, media decoding, range seeking, and canvas behavior were not run in this pass. Those items remain explicit manual pending checks, not successful test claims.
+A real Chromium (OpenCode desktop) smoke against the composed `--demo` server
+loaded all ten public episodes, both camera tabs, publisher task text, six
+unit-aware trace channels, and project-identity prefills with no console
+errors. It ran the real checker, ran controlled faults (3 eligible / 3 detected
+with the injected-copy badge), saved and approved an instruction, submitted the
+approved revision to the mock harness (`needs_grounding`,
+`execution_allowed=false`), exported, and reopened the archived export with
+exact revisions and no path fields. Media metadata/range requests returned 206;
+actual visual/audio playback was not clicked.
 
-A read-only full cross-component smoke passed through this app with the real Milestone 1 `PipelineService`, Milestone 3 checker, and Milestone 4 harness, using the shared fixture in a temporary workspace. It exercised saved/approved instruction records, validation persistence, approved harness binding with a `needs_grounding` mock plan, annotation export preview, manifest export/retrieval, and byte-range media reads.
+The browser checklist exists at `02_episode_review/tests/browser-checklist.md`.
+Actual target-machine playback, codec behavior, and microphone
+permission/record/listen/track-release remain explicit manual pending checks,
+not successful test claims. No screen recording or screenshot is committed.
 
-A read-only full cross-component smoke passed through this app with the real Milestone 1 `PipelineService`, Milestone 3 checker/fault suite, and Milestone 4 harness, using the shared fixture in a temporary workspace.
+A read-only cross-component smoke also passed through this app with the real
+Milestone 1 `PipelineService`, Milestone 3 checker/fault suite, and Milestone 4
+harness using the shared fixture in a temporary workspace. It exercised
+saved/approved instruction records, validation persistence, approved harness
+binding with a `needs_grounding` mock plan, annotation export preview, manifest
+export/retrieval, and byte-range media reads.
 
 ## Real-service integration suite
 
@@ -102,18 +120,24 @@ Ran 6 integration tests: 0 failures, 0 errors, 0 skipped
 ```
 
 The launcher was also started with `--demo` against that source; startup
-preflight accepts the real services and both camera files. This does not
-establish target-browser playback or microphone behavior.
+preflight accepts the real services and both camera files. The browser smoke
+above used that running launcher. This does not establish target-browser
+playback or microphone behavior.
+
+Sanitized evidence snapshot from the final integration run:
+`02_episode_review/demo-evidence/` (no source media or absolute paths). The full
+disposable workspace remains outside the repository.
 
 ## Not implemented
 
-- Actual microphone permission/MediaRecorder behavior was not exercised on a target browser/device.
-- Actual public-episode video playback (AV1 decoding, seeking within the segment) was not exercised.
+- Actual microphone permission/MediaRecorder record/listen/discard behavior was not exercised on a target browser/device.
+- Actual public-episode visual/audio playback (codec decoding, play/pause/seek within the segment) was not clicked in the browser; media metadata/range delivery was exercised.
 - No transcription model, cloud service, ROS, model, or robot control was added.
-- No real browser screenshot/device evidence is claimed.
+- No screenshot or screen-recording evidence is committed.
 
 ## Handoff
 
-- Integrator provides a real pipeline implementation under `01_data_pipeline` and optionally real validator/harness objects.
-- Missing sibling implementations remain 503 features rather than fake success.
-- Worker scope stayed under `02_episode_review/**`.
+- The three sibling implementations are merged in this branch; the launcher composes them directly.
+- Integrator review should run the independent suite, the real integration runner on a fresh disposable workspace, and the remaining target-browser playback/microphone checks.
+- Missing sibling implementations remain 503 features rather than fake success; `--demo` refuses to start when a required real service or camera media is missing.
+- Worker scope stayed under `02_episode_review/**`; the only non-component artifacts are the sanitized evidence JSON and `DEMO.md`.

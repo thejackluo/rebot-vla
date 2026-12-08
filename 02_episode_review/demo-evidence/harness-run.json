@@ -1,0 +1,168 @@
+{
+  "action_validation": {
+    "reasons": [
+      {
+        "code": "fixture_action_profile_absent",
+        "message": "No explicit fixture_action_profile was supplied; no mock action was generated."
+      }
+    ],
+    "state": "skipped"
+  },
+  "blockers": [
+    {
+      "code": "grounding_unavailable",
+      "message": "No verified object poses, scene frame, calibration, or controller mapping were supplied; symbolic steps cannot become coordinates."
+    }
+  ],
+  "episode_key": "ep-1615de0c63d469bb970e7fe6",
+  "execution_allowed": false,
+  "instruction_ref": {
+    "instruction_id": "project-instruction-so101-vial",
+    "instruction_revision": 3,
+    "record_id": "integration-instruction-1",
+    "revision": 5
+  },
+  "mock_action": null,
+  "mode": "mock",
+  "plan": {
+    "blockers": [
+      {
+        "code": "grounding_unavailable",
+        "message": "No verified object poses, scene frame, calibration, or controller mapping were supplied; symbolic steps cannot become coordinates."
+      }
+    ],
+    "clarification_questions": [],
+    "completion_conditions": [
+      "object_in_target",
+      "gripper_released"
+    ],
+    "constraints": [],
+    "instruction_ref": {
+      "instruction_id": "project-instruction-so101-vial",
+      "instruction_revision": 3
+    },
+    "objects": [
+      {
+        "description": "vial",
+        "object_id": "vial"
+      },
+      {
+        "description": "rack",
+        "object_id": "rack"
+      }
+    ],
+    "original_prompt": "Pick up the vial and place it in the rack",
+    "plan_id": "integration-harness-1-plan",
+    "plan_revision": 1,
+    "producer_ref": {
+      "kind": "deterministic_template",
+      "revision": "template-v1"
+    },
+    "request_id": "integration-harness-1",
+    "schema_version": "rebot.task-plan/0.1",
+    "status": "needs_grounding",
+    "steps": [
+      {
+        "arguments": {
+          "object_ref": "vial"
+        },
+        "completion_conditions": [
+          "approach_reached"
+        ],
+        "depends_on": [],
+        "preconditions": [
+          "object_grounded"
+        ],
+        "skill": "approach",
+        "step_id": "s1"
+      },
+      {
+        "arguments": {
+          "object_ref": "vial"
+        },
+        "completion_conditions": [
+          "object_held"
+        ],
+        "depends_on": [
+          "s1"
+        ],
+        "preconditions": [
+          "approach_reached"
+        ],
+        "skill": "grasp",
+        "step_id": "s2"
+      },
+      {
+        "arguments": {
+          "object_ref": "vial"
+        },
+        "completion_conditions": [
+          "clearance_reached"
+        ],
+        "depends_on": [
+          "s2"
+        ],
+        "preconditions": [
+          "object_held"
+        ],
+        "skill": "lift",
+        "step_id": "s3"
+      },
+      {
+        "arguments": {
+          "object_ref": "vial",
+          "target_ref": "rack"
+        },
+        "completion_conditions": [
+          "placement_region_reached"
+        ],
+        "depends_on": [
+          "s3"
+        ],
+        "preconditions": [
+          "object_held",
+          "target_grounded"
+        ],
+        "skill": "transport",
+        "step_id": "s4"
+      },
+      {
+        "arguments": {
+          "object_ref": "vial",
+          "target_ref": "rack"
+        },
+        "completion_conditions": [
+          "object_in_target",
+          "gripper_released"
+        ],
+        "depends_on": [
+          "s4"
+        ],
+        "preconditions": [
+          "placement_region_reached"
+        ],
+        "skill": "place_release",
+        "step_id": "s5"
+      },
+      {
+        "arguments": {
+          "from_ref": "rack"
+        },
+        "completion_conditions": [
+          "retreat_reached"
+        ],
+        "depends_on": [
+          "s5"
+        ],
+        "preconditions": [
+          "gripper_released"
+        ],
+        "skill": "retreat",
+        "step_id": "s6"
+      }
+    ],
+    "task_id": "project-task-so101-vial"
+  },
+  "run_id": "integration-harness-1",
+  "schema_version": "rebot.parallel/1"
+}

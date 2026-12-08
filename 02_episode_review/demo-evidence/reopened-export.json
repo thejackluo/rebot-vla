@@ -1,0 +1,933 @@
+{
+  "assets": [
+    {
+      "availability": "available",
+      "media_id": "media-14abeaba8c025487c761903d",
+      "role": "source_video"
+    },
+    {
+      "availability": "available",
+      "media_id": "media-cc2ffc41e06bb7af3be1d3a0",
+      "role": "source_video"
+    },
+    {
+      "availability": "available",
+      "media_id": "manifest-a685b4031fbd538136ff5977",
+      "role": "manifest"
+    }
+  ],
+  "manifest": {
+    "archived_records": [
+      {
+        "episode_key": "ep-1615de0c63d469bb970e7fe6",
+        "kind": "annotation",
+        "payload": {
+          "annotation_kind": "instruction",
+          "audio_ref": null,
+          "author": "integration-test",
+          "capture_context": "post_hoc",
+          "instruction_id": "project-instruction-so101-vial",
+          "instruction_revision": 3,
+          "interval": null,
+          "meaning": "intended",
+          "outcome": "unknown",
+          "phase": null,
+          "plan_step_ref": null,
+          "review_state": "approved",
+          "reviewer": "integration-reviewer",
+          "task_id": "project-task-so101-vial",
+          "text": "Pick up the vial and place it in the rack"
+        },
+        "record_id": "integration-instruction-1",
+        "revision": 5,
+        "schema_version": "rebot.parallel/1"
+      },
+      {
+        "episode_key": "ep-1615de0c63d469bb970e7fe6",
+        "kind": "harness_run",
+        "payload": {
+          "action_validation": {
+            "reasons": [
+              {
+                "code": "fixture_action_profile_absent",
+                "message": "No explicit fixture_action_profile was supplied; no mock action was generated."
+              }
+            ],
+            "state": "skipped"
+          },
+          "blockers": [
+            {
+              "code": "grounding_unavailable",
+              "message": "No verified object poses, scene frame, calibration, or controller mapping were supplied; symbolic steps cannot become coordinates."
+            }
+          ],
+          "episode_key": "ep-1615de0c63d469bb970e7fe6",
+          "execution_allowed": false,
+          "instruction_ref": {
+            "instruction_id": "project-instruction-so101-vial",
+            "instruction_revision": 3,
+            "record_id": "integration-instruction-1",
+            "revision": 5
+          },
+          "mock_action": null,
+          "mode": "mock",
+          "plan": {
+            "blockers": [
+              {
+                "code": "grounding_unavailable",
+                "message": "No verified object poses, scene frame, calibration, or controller mapping were supplied; symbolic steps cannot become coordinates."
+              }
+            ],
+            "clarification_questions": [],
+            "completion_conditions": [
+              "object_in_target",
+              "gripper_released"
+            ],
+            "constraints": [],
+            "instruction_ref": {
+              "instruction_id": "project-instruction-so101-vial",
+              "instruction_revision": 3
+            },
+            "objects": [
+              {
+                "description": "vial",
+                "object_id": "vial"
+              },
+              {
+                "description": "rack",
+                "object_id": "rack"
+              }
+            ],
+            "original_prompt": "Pick up the vial and place it in the rack",
+            "plan_id": "integration-harness-1-plan",
+            "plan_revision": 1,
+            "producer_ref": {
+              "kind": "deterministic_template",
+              "revision": "template-v1"
+            },
+            "request_id": "integration-harness-1",
+            "schema_version": "rebot.task-plan/0.1",
+            "status": "needs_grounding",
+            "steps": [
+              {
+                "arguments": {
+                  "object_ref": "vial"
+                },
+                "completion_conditions": [
+                  "approach_reached"
+                ],
+                "depends_on": [],
+                "preconditions": [
+                  "object_grounded"
+                ],
+                "skill": "approach",
+                "step_id": "s1"
+              },
+              {
+                "arguments": {
+                  "object_ref": "vial"
+                },
+                "completion_conditions": [
+                  "object_held"
+                ],
+                "depends_on": [
+                  "s1"
+                ],
+                "preconditions": [
+                  "approach_reached"
+                ],
+                "skill": "grasp",
+                "step_id": "s2"
+              },
+              {
+                "arguments": {
+                  "object_ref": "vial"
+                },
+                "completion_conditions": [
+                  "clearance_reached"
+                ],
+                "depends_on": [
+                  "s2"
+                ],
+                "preconditions": [
+                  "object_held"
+                ],
+                "skill": "lift",
+                "step_id": "s3"
+              },
+              {
+                "arguments": {
+                  "object_ref": "vial",
+                  "target_ref": "rack"
+                },
+                "completion_conditions": [
+                  "placement_region_reached"
+                ],
+                "depends_on": [
+                  "s3"
+                ],
+                "preconditions": [
+                  "object_held",
+                  "target_grounded"
+                ],
+                "skill": "transport",
+                "step_id": "s4"
+              },
+              {
+                "arguments": {
+                  "object_ref": "vial",
+                  "target_ref": "rack"
+                },
+                "completion_conditions": [
+                  "object_in_target",
+                  "gripper_released"
+                ],
+                "depends_on": [
+                  "s4"
+                ],
+                "preconditions": [
+                  "placement_region_reached"
+                ],
+                "skill": "place_release",
+                "step_id": "s5"
+              },
+              {
+                "arguments": {
+                  "from_ref": "rack"
+                },
+                "completion_conditions": [
+                  "retreat_reached"
+                ],
+                "depends_on": [
+                  "s5"
+                ],
+                "preconditions": [
+                  "gripper_released"
+                ],
+                "skill": "retreat",
+                "step_id": "s6"
+              }
+            ],
+            "task_id": "project-task-so101-vial"
+          },
+          "run_id": "integration-harness-1",
+          "schema_version": "rebot.parallel/1"
+        },
+        "record_id": "integration-harness-1",
+        "revision": 1,
+        "schema_version": "rebot.parallel/1"
+      },
+      {
+        "episode_key": "ep-1615de0c63d469bb970e7fe6",
+        "kind": "validation_report",
+        "payload": {
+          "checks": [
+            {
+              "check_id": "schema",
+              "findings": [],
+              "metrics": {
+                "cameras_total": 2,
+                "duplicate_sample_ids": 0,
+                "empty_streams": 0,
+                "invalid_shape_findings": 0,
+                "malformed_quality_events": 0,
+                "missing_field_findings": 0,
+                "quality_events_total": 0,
+                "samples_total": 630,
+                "streams_total": 2,
+                "streams_with_samples": 2
+              },
+              "reason": "envelope, channel, and sample structure are valid",
+              "required": true,
+              "severity": "pass",
+              "state": "evaluated"
+            },
+            {
+              "check_id": "finite",
+              "findings": [],
+              "metrics": {
+                "invalid_samples": 0,
+                "invalid_timestamp_samples": 0,
+                "invalid_value_fields": 0,
+                "invalid_value_samples": 0,
+                "quality_events_available": 0,
+                "samples_checked": 630,
+                "streams_checked": 2
+              },
+              "reason": "state, action, and timestamp tokens are finite",
+              "required": true,
+              "severity": "pass",
+              "state": "evaluated"
+            },
+            {
+              "check_id": "timing",
+              "findings": [],
+              "metrics": {
+                "clock_reset_pairs": 0,
+                "declared_duration_s": 10.5,
+                "expected_interval_s": 0.03333333333333333,
+                "frame_index_gaps": 0,
+                "frame_index_pairs_checked": 628,
+                "gap_threshold_s": 0.05,
+                "max_gap_s": 0.033333778381347656,
+                "non_monotonic_pairs": 0,
+                "observed_span_minus_declared_s": -0.033333778381347656,
+                "observed_span_s": 10.466666221618652,
+                "per_stream": {
+                  "action": {
+                    "clock_reset_pairs": 0,
+                    "expected_interval_s": 0.03333333333333333,
+                    "frame_index_gaps": 0,
+                    "frame_index_pairs_checked": 314,
+                    "gap_threshold_s": 0.05,
+                    "max_gap_s": 0.033333778381347656,
+                    "nominal_rate_hz": 30.0,
+                    "non_monotonic_pairs": 0,
+                    "rate_metrics_available": true,
+                    "samples_timed": 315,
+                    "timestamp_gaps": 0
+                  },
+                  "state": {
+                    "clock_reset_pairs": 0,
+                    "expected_interval_s": 0.03333333333333333,
+                    "frame_index_gaps": 0,
+                    "frame_index_pairs_checked": 314,
+                    "gap_threshold_s": 0.05,
+                    "max_gap_s": 0.033333778381347656,
+                    "nominal_rate_hz": 30.0,
+                    "non_monotonic_pairs": 0,
+                    "rate_metrics_available": true,
+                    "samples_timed": 315,
+                    "timestamp_gaps": 0
+                  }
+                },
+                "rate_metrics_available": true,
+                "samples_timed": 630,
+                "streams_blocked_invalid_timestamp": 0,
+                "streams_evaluated": 2,
+                "streams_insufficient_samples": 0,
+                "streams_missing_nominal_rate": [],
+                "streams_with_known_rate": 2,
+                "streams_with_unknown_rate": 0,
+                "timestamp_gaps": 0
+              },
+              "reason": "timestamps and frame indices are consistent in original sample order",
+              "required": true,
+              "severity": "pass",
+              "state": "evaluated"
+            },
+            {
+              "check_id": "media_presence",
+              "findings": [],
+              "metrics": {
+                "cameras_available": 2,
+                "cameras_missing": 0,
+                "cameras_total": 2,
+                "cameras_unknown": 0,
+                "mapping_metadata_only": 2,
+                "mapping_unknown": 0,
+                "mapping_verified": 0
+              },
+              "reason": "all declared cameras are available; one or more camera mappings are unverified",
+              "required": false,
+              "severity": "pass",
+              "state": "evaluated"
+            },
+            {
+              "check_id": "joint_limits",
+              "findings": [
+                {
+                  "code": "prerequisite.missing_profile",
+                  "interval": null,
+                  "measured": null,
+                  "message": "joint limits require a verified per-channel physical profile; none is supplied in this release",
+                  "sample_ids": [],
+                  "stream": null,
+                  "threshold": null,
+                  "unit": null
+                }
+              ],
+              "metrics": {},
+              "reason": "joint limits require a verified per-channel physical profile; none is supplied in this release",
+              "required": false,
+              "severity": null,
+              "state": "skipped"
+            },
+            {
+              "check_id": "motion",
+              "findings": [
+                {
+                  "code": "prerequisite.missing_profile",
+                  "interval": null,
+                  "measured": null,
+                  "message": "motion/derivative metrics are deferred until comparable units and enough samples are verified",
+                  "sample_ids": [],
+                  "stream": null,
+                  "threshold": null,
+                  "unit": null
+                }
+              ],
+              "metrics": {},
+              "reason": "motion/derivative metrics are deferred until comparable units and enough samples are verified",
+              "required": false,
+              "severity": null,
+              "state": "skipped"
+            },
+            {
+              "check_id": "tracking",
+              "findings": [
+                {
+                  "code": "prerequisite.missing_profile",
+                  "interval": null,
+                  "measured": null,
+                  "message": "tracking requires declared comparable state/action channels and a verified clock mapping",
+                  "sample_ids": [],
+                  "stream": null,
+                  "threshold": null,
+                  "unit": null
+                }
+              ],
+              "metrics": {},
+              "reason": "tracking requires declared comparable state/action channels and a verified clock mapping",
+              "required": false,
+              "severity": null,
+              "state": "skipped"
+            }
+          ],
+          "coverage": {
+            "complete": true,
+            "error": [],
+            "evaluated": [
+              "schema",
+              "finite",
+              "timing",
+              "media_presence"
+            ],
+            "required_checks": [
+              "schema",
+              "finite",
+              "timing"
+            ],
+            "skipped": [
+              "joint_limits",
+              "motion",
+              "tracking"
+            ],
+            "unknown_required_checks": []
+          },
+          "episode_key": "ep-1615de0c63d469bb970e7fe6",
+          "errors": [],
+          "integrity_status": "pass",
+          "outcome": "unknown",
+          "run_id": "integration-validation-1",
+          "schema_version": "rebot.validation/1",
+          "training_eligibility": "undecided"
+        },
+        "record_id": "integration-validation-1",
+        "revision": 1,
+        "schema_version": "rebot.parallel/1"
+      }
+    ],
+    "asset_refs": [
+      {
+        "availability": "available",
+        "media_id": "media-14abeaba8c025487c761903d",
+        "role": "source_video"
+      },
+      {
+        "availability": "available",
+        "media_id": "media-cc2ffc41e06bb7af3be1d3a0",
+        "role": "source_video"
+      },
+      {
+        "availability": "available",
+        "media_id": "manifest-a685b4031fbd538136ff5977",
+        "role": "manifest"
+      }
+    ],
+    "eligibility": {
+      "purpose": "annotation_only",
+      "reasons": [
+        {
+          "code": "approved_annotations_selected",
+          "message": "1 approved annotation revision(s) selected."
+        },
+        {
+          "code": "records_excluded",
+          "message": "1 record revision(s) were excluded with reasons."
+        }
+      ],
+      "robot_action_candidate": false,
+      "status": "eligible"
+    },
+    "episode_key": "ep-1615de0c63d469bb970e7fe6",
+    "excluded_records": [
+      {
+        "kind": "annotation",
+        "reasons": [
+          {
+            "code": "annotation_unreviewed",
+            "message": "Only approved annotation revisions are exported."
+          }
+        ],
+        "record_id": "integration-test-note",
+        "revision": 1
+      }
+    ],
+    "export_id": "export-11def58b51f41d6374bf5ad8",
+    "included_records": [
+      {
+        "kind": "annotation",
+        "record_id": "integration-instruction-1",
+        "revision": 5
+      },
+      {
+        "kind": "harness_run",
+        "record_id": "integration-harness-1",
+        "revision": 1
+      },
+      {
+        "kind": "validation_report",
+        "record_id": "integration-validation-1",
+        "revision": 1
+      }
+    ],
+    "limitations": [
+      {
+        "code": "manifest_only",
+        "message": "This export is a manifest of selected revisions and references, not a native training dataset or copied footage."
+      },
+      {
+        "code": "audio_missing",
+        "message": "The source declares no audio capability."
+      }
+    ],
+    "purpose": "annotation_only",
+    "schema_version": "rebot.export-manifest/1",
+    "simulation_ref": null,
+    "source_ref": {
+      "hashes": {
+        "data/chunk-000/file-000.parquet": "sha256:ee6b58c2689df7d842fa4666fa99eefe5d8849fe414edb5cf1939c39f1e9969f",
+        "meta/episodes/chunk-000/file-000.parquet": "sha256:1aecb86f0abe7443189994a41d7f44ca4516743fc458cb7bfd9a4b906a6a1d09",
+        "meta/info.json": "sha256:efab3387909bbced656a4004e693ba0168e94af6795f121695a61f7b1af85657",
+        "meta/tasks.parquet": "sha256:abf73ce35a80e2e4ca5d1355ee0f6050f479cee6ddf91830008f568d83d982c9"
+      },
+      "kind": "lerobot",
+      "permissions": "unverified",
+      "population": "physical",
+      "revision": "975f14991f6d944f8ae418512998a66a0151e40a",
+      "source_id": "so101-public"
+    }
+  },
+  "records": [
+    {
+      "episode_key": "ep-1615de0c63d469bb970e7fe6",
+      "kind": "annotation",
+      "payload": {
+        "annotation_kind": "instruction",
+        "audio_ref": null,
+        "author": "integration-test",
+        "capture_context": "post_hoc",
+        "instruction_id": "project-instruction-so101-vial",
+        "instruction_revision": 3,
+        "interval": null,
+        "meaning": "intended",
+        "outcome": "unknown",
+        "phase": null,
+        "plan_step_ref": null,
+        "review_state": "approved",
+        "reviewer": "integration-reviewer",
+        "task_id": "project-task-so101-vial",
+        "text": "Pick up the vial and place it in the rack"
+      },
+      "record_id": "integration-instruction-1",
+      "revision": 5,
+      "schema_version": "rebot.parallel/1"
+    },
+    {
+      "episode_key": "ep-1615de0c63d469bb970e7fe6",
+      "kind": "harness_run",
+      "payload": {
+        "action_validation": {
+          "reasons": [
+            {
+              "code": "fixture_action_profile_absent",
+              "message": "No explicit fixture_action_profile was supplied; no mock action was generated."
+            }
+          ],
+          "state": "skipped"
+        },
+        "blockers": [
+          {
+            "code": "grounding_unavailable",
+            "message": "No verified object poses, scene frame, calibration, or controller mapping were supplied; symbolic steps cannot become coordinates."
+          }
+        ],
+        "episode_key": "ep-1615de0c63d469bb970e7fe6",
+        "execution_allowed": false,
+        "instruction_ref": {
+          "instruction_id": "project-instruction-so101-vial",
+          "instruction_revision": 3,
+          "record_id": "integration-instruction-1",
+          "revision": 5
+        },
+        "mock_action": null,
+        "mode": "mock",
+        "plan": {
+          "blockers": [
+            {
+              "code": "grounding_unavailable",
+              "message": "No verified object poses, scene frame, calibration, or controller mapping were supplied; symbolic steps cannot become coordinates."
+            }
+          ],
+          "clarification_questions": [],
+          "completion_conditions": [
+            "object_in_target",
+            "gripper_released"
+          ],
+          "constraints": [],
+          "instruction_ref": {
+            "instruction_id": "project-instruction-so101-vial",
+            "instruction_revision": 3
+          },
+          "objects": [
+            {
+              "description": "vial",
+              "object_id": "vial"
+            },
+            {
+              "description": "rack",
+              "object_id": "rack"
+            }
+          ],
+          "original_prompt": "Pick up the vial and place it in the rack",
+          "plan_id": "integration-harness-1-plan",
+          "plan_revision": 1,
+          "producer_ref": {
+            "kind": "deterministic_template",
+            "revision": "template-v1"
+          },
+          "request_id": "integration-harness-1",
+          "schema_version": "rebot.task-plan/0.1",
+          "status": "needs_grounding",
+          "steps": [
+            {
+              "arguments": {
+                "object_ref": "vial"
+              },
+              "completion_conditions": [
+                "approach_reached"
+              ],
+              "depends_on": [],
+              "preconditions": [
+                "object_grounded"
+              ],
+              "skill": "approach",
+              "step_id": "s1"
+            },
+            {
+              "arguments": {
+                "object_ref": "vial"
+              },
+              "completion_conditions": [
+                "object_held"
+              ],
+              "depends_on": [
+                "s1"
+              ],
+              "preconditions": [
+                "approach_reached"
+              ],
+              "skill": "grasp",
+              "step_id": "s2"
+            },
+            {
+              "arguments": {
+                "object_ref": "vial"
+              },
+              "completion_conditions": [
+                "clearance_reached"
+              ],
+              "depends_on": [
+                "s2"
+              ],
+              "preconditions": [
+                "object_held"
+              ],
+              "skill": "lift",
+              "step_id": "s3"
+            },
+            {
+              "arguments": {
+                "object_ref": "vial",
+                "target_ref": "rack"
+              },
+              "completion_conditions": [
+                "placement_region_reached"
+              ],
+              "depends_on": [
+                "s3"
+              ],
+              "preconditions": [
+                "object_held",
+                "target_grounded"
+              ],
+              "skill": "transport",
+              "step_id": "s4"
+            },
+            {
+              "arguments": {
+                "object_ref": "vial",
+                "target_ref": "rack"
+              },
+              "completion_conditions": [
+                "object_in_target",
+                "gripper_released"
+              ],
+              "depends_on": [
+                "s4"
+              ],
+              "preconditions": [
+                "placement_region_reached"
+              ],
+              "skill": "place_release",
+              "step_id": "s5"
+            },
+            {
+              "arguments": {
+                "from_ref": "rack"
+              },
+              "completion_conditions": [
+                "retreat_reached"
+              ],
+              "depends_on": [
+                "s5"
+              ],
+              "preconditions": [
+                "gripper_released"
+              ],
+              "skill": "retreat",
+              "step_id": "s6"
+            }
+          ],
+          "task_id": "project-task-so101-vial"
+        },
+        "run_id": "integration-harness-1",
+        "schema_version": "rebot.parallel/1"
+      },
+      "record_id": "integration-harness-1",
+      "revision": 1,
+      "schema_version": "rebot.parallel/1"
+    },
+    {
+      "episode_key": "ep-1615de0c63d469bb970e7fe6",
+      "kind": "validation_report",
+      "payload": {
+        "checks": [
+          {
+            "check_id": "schema",
+            "findings": [],
+            "metrics": {
+              "cameras_total": 2,
+              "duplicate_sample_ids": 0,
+              "empty_streams": 0,
+              "invalid_shape_findings": 0,
+              "malformed_quality_events": 0,
+              "missing_field_findings": 0,
+              "quality_events_total": 0,
+              "samples_total": 630,
+              "streams_total": 2,
+              "streams_with_samples": 2
+            },
+            "reason": "envelope, channel, and sample structure are valid",
+            "required": true,
+            "severity": "pass",
+            "state": "evaluated"
+          },
+          {
+            "check_id": "finite",
+            "findings": [],
+            "metrics": {
+              "invalid_samples": 0,
+              "invalid_timestamp_samples": 0,
+              "invalid_value_fields": 0,
+              "invalid_value_samples": 0,
+              "quality_events_available": 0,
+              "samples_checked": 630,
+              "streams_checked": 2
+            },
+            "reason": "state, action, and timestamp tokens are finite",
+            "required": true,
+            "severity": "pass",
+            "state": "evaluated"
+          },
+          {
+            "check_id": "timing",
+            "findings": [],
+            "metrics": {
+              "clock_reset_pairs": 0,
+              "declared_duration_s": 10.5,
+              "expected_interval_s": 0.03333333333333333,
+              "frame_index_gaps": 0,
+              "frame_index_pairs_checked": 628,
+              "gap_threshold_s": 0.05,
+              "max_gap_s": 0.033333778381347656,
+              "non_monotonic_pairs": 0,
+              "observed_span_minus_declared_s": -0.033333778381347656,
+              "observed_span_s": 10.466666221618652,
+              "per_stream": {
+                "action": {
+                  "clock_reset_pairs": 0,
+                  "expected_interval_s": 0.03333333333333333,
+                  "frame_index_gaps": 0,
+                  "frame_index_pairs_checked": 314,
+                  "gap_threshold_s": 0.05,
+                  "max_gap_s": 0.033333778381347656,
+                  "nominal_rate_hz": 30.0,
+                  "non_monotonic_pairs": 0,
+                  "rate_metrics_available": true,
+                  "samples_timed": 315,
+                  "timestamp_gaps": 0
+                },
+                "state": {
+                  "clock_reset_pairs": 0,
+                  "expected_interval_s": 0.03333333333333333,
+                  "frame_index_gaps": 0,
+                  "frame_index_pairs_checked": 314,
+                  "gap_threshold_s": 0.05,
+                  "max_gap_s": 0.033333778381347656,
+                  "nominal_rate_hz": 30.0,
+                  "non_monotonic_pairs": 0,
+                  "rate_metrics_available": true,
+                  "samples_timed": 315,
+                  "timestamp_gaps": 0
+                }
+              },
+              "rate_metrics_available": true,
+              "samples_timed": 630,
+              "streams_blocked_invalid_timestamp": 0,
+              "streams_evaluated": 2,
+              "streams_insufficient_samples": 0,
+              "streams_missing_nominal_rate": [],
+              "streams_with_known_rate": 2,
+              "streams_with_unknown_rate": 0,
+              "timestamp_gaps": 0
+            },
+            "reason": "timestamps and frame indices are consistent in original sample order",
+            "required": true,
+            "severity": "pass",
+            "state": "evaluated"
+          },
+          {
+            "check_id": "media_presence",
+            "findings": [],
+            "metrics": {
+              "cameras_available": 2,
+              "cameras_missing": 0,
+              "cameras_total": 2,
+              "cameras_unknown": 0,
+              "mapping_metadata_only": 2,
+              "mapping_unknown": 0,
+              "mapping_verified": 0
+            },
+            "reason": "all declared cameras are available; one or more camera mappings are unverified",
+            "required": false,
+            "severity": "pass",
+            "state": "evaluated"
+          },
+          {
+            "check_id": "joint_limits",
+            "findings": [
+              {
+                "code": "prerequisite.missing_profile",
+                "interval": null,
+                "measured": null,
+                "message": "joint limits require a verified per-channel physical profile; none is supplied in this release",
+                "sample_ids": [],
+                "stream": null,
+                "threshold": null,
+                "unit": null
+              }
+            ],
+            "metrics": {},
+            "reason": "joint limits require a verified per-channel physical profile; none is supplied in this release",
+            "required": false,
+            "severity": null,
+            "state": "skipped"
+          },
+          {
+            "check_id": "motion",
+            "findings": [
+              {
+                "code": "prerequisite.missing_profile",
+                "interval": null,
+                "measured": null,
+                "message": "motion/derivative metrics are deferred until comparable units and enough samples are verified",
+                "sample_ids": [],
+                "stream": null,
+                "threshold": null,
+                "unit": null
+              }
+            ],
+            "metrics": {},
+            "reason": "motion/derivative metrics are deferred until comparable units and enough samples are verified",
+            "required": false,
+            "severity": null,
+            "state": "skipped"
+          },
+          {
+            "check_id": "tracking",
+            "findings": [
+              {
+                "code": "prerequisite.missing_profile",
+                "interval": null,
+                "measured": null,
+                "message": "tracking requires declared comparable state/action channels and a verified clock mapping",
+                "sample_ids": [],
+                "stream": null,
+                "threshold": null,
+                "unit": null
+              }
+            ],
+            "metrics": {},
+            "reason": "tracking requires declared comparable state/action channels and a verified clock mapping",
+            "required": false,
+            "severity": null,
+            "state": "skipped"
+          }
+        ],
+        "coverage": {
+          "complete": true,
+          "error": [],
+          "evaluated": [
+            "schema",
+            "finite",
+            "timing",
+            "media_presence"
+          ],
+          "required_checks": [
+            "schema",
+            "finite",
+            "timing"
+          ],
+          "skipped": [
+            "joint_limits",
+            "motion",
+            "tracking"
+          ],
+          "unknown_required_checks": []
+        },
+        "episode_key": "ep-1615de0c63d469bb970e7fe6",
+        "errors": [],
+        "integrity_status": "pass",
+        "outcome": "unknown",
+        "run_id": "integration-validation-1",
+        "schema_version": "rebot.validation/1",
+        "training_eligibility": "undecided"
+      },
+      "record_id": "integration-validation-1",
+      "revision": 1,
+      "schema_version": "rebot.parallel/1"
+    }
+  ]
+}
