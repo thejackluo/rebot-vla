@@ -209,6 +209,28 @@ class ValidationMalformedInputTests(unittest.TestCase):
         media = _check(report, "media_presence")
         self.assertIn(media["state"], ("skipped", "evaluated"))
 
+    def test_camera_has_audio_accepts_boolean_or_null(self):
+        for value in (None, False, True):
+            bundle = copy.deepcopy(self.bundle)
+            bundle["cameras"][0]["has_audio"] = value
+            with self.subTest(has_audio=value):
+                report = self.assert_finite_report(bundle)
+                schema = _check(report, "schema")
+                self.assertEqual(schema["severity"], "pass")
+                self.assertEqual(schema["metrics"]["invalid_shape_findings"], 0)
+
+        for value in ("no", 0, 1, [], {"known": False}):
+            bundle = copy.deepcopy(self.bundle)
+            bundle["cameras"][0]["has_audio"] = value
+            with self.subTest(has_audio=repr(value)):
+                report = self.assert_finite_report(bundle)
+                schema = _check(report, "schema")
+                self.assertEqual(schema["severity"], "fail")
+                self.assertIn("schema.invalid_shape", _codes(schema))
+                self.assertTrue(
+                    any("has_audio" in finding["message"] for finding in schema["findings"])
+                )
+
     def test_malformed_quality_events_are_schema_findings(self):
         bundle = copy.deepcopy(self.bundle)
         bundle["quality_events"] = [

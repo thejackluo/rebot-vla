@@ -692,11 +692,15 @@ def _check_schema(bundle: dict, views: list[dict], required: bool) -> dict:
                     )
                     metrics["invalid_shape_findings"] += 1
 
-            if "has_audio" in camera and not isinstance(camera.get("has_audio"), bool):
+            if (
+                "has_audio" in camera
+                and camera.get("has_audio") is not None
+                and not isinstance(camera.get("has_audio"), bool)
+            ):
                 findings.append(
                     _finding(
                         "schema.invalid_shape",
-                        f"camera entry {index} has_audio must be a boolean",
+                        f"camera entry {index} has_audio must be a boolean or null",
                     )
                 )
                 metrics["invalid_shape_findings"] += 1
