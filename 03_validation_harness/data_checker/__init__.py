@@ -6,6 +6,11 @@ The legacy LeRobot checker in ``check_episodes.py`` bridges through
 outputs.
 """
 
-from .validation import REPORT_SCHEMA_VERSION, validate_episode
+from .validation import FAULT_SUITE_SCHEMA_VERSION, REPORT_SCHEMA_VERSION, run_fault_suite, validate_episode
 
-__all__ = ["REPORT_SCHEMA_VERSION", "validate_episode"]
+__all__ = [
+    "FAULT_SUITE_SCHEMA_VERSION",
+    "REPORT_SCHEMA_VERSION",
+    "run_fault_suite",
+    "validate_episode",
+]

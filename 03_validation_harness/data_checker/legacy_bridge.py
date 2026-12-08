@@ -345,6 +345,8 @@ def bundle_from_legacy_dataset(
         stream, events = _stream_from_column(
             episode_rows, state_key, "state", joint_names, _units(joint_names, units), resolved_source_id
         )
+        if fps is not None:
+            stream["nominal_rate_hz"] = fps
         streams["state"] = stream
         quality_events.extend(events)
 
@@ -352,6 +354,8 @@ def bundle_from_legacy_dataset(
         stream, events = _stream_from_column(
             episode_rows, action_key, "action", joint_names, _units(joint_names, units), resolved_source_id
         )
+        if fps is not None:
+            stream["nominal_rate_hz"] = fps
         streams["action"] = stream
         quality_events.extend(events)
 
