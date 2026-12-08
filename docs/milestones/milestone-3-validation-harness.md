@@ -2,7 +2,7 @@
 
 ## Parallel assignment: read this first
 
-Implement this milestone only. Required reading: this file, the [frozen boundary](../data/parallel-contract.md), [shared fixture](../data/parallel-v1.fixture.json), and existing checker/generator.
+Implement this milestone only. Required reading: this file, the [frozen boundary](../data/parallel-contract.md), [shared fixture](../data/parallel-v1.fixture.json), timing rules in the [simulation contract](../data/simulation-interface-contract.md), and existing checker/generator.
 
 Edit only `03_validation_harness/**`. No siblings/shared/root/private edits; no other agents. Start against fixture dictionaries without importing or waiting for a source adapter.
 
@@ -11,6 +11,8 @@ This is one of exactly four parallel deliverables. First-release scope explicitl
 ## Files and exact interface
 
 Implement `data_checker.validation.validate_episode(bundle, config=None)` as pure, non-mutating, deterministic, and JSON-finite.
+
+Also implement `data_checker.validation.run_fault_suite(bundle, config=None)` from the frozen boundary. The visual UI calls this actual function; do not leave the controlled experiment only inside hidden unit tests.
 
 ```text
 03_validation_harness/
@@ -60,6 +62,10 @@ Run `python 03_validation_harness/run_tests.py`, with no sibling imports.
 Assert healthy shared fixture; empty/one/four/ragged/all-invalid cases without crashes; invalid commands/times fail; original duplicate/backward/gap/index evidence retained; absent actions/mismatches cannot hide; missing versus unknown media differs; mixed units never share guessed thresholds; required skips/errors affect aggregate; input deeply unchanged; output JSON-finite/stable; CLI has no UI/ROS/model dependency.
 
 Generate expected/observed fault manifest/report with eligible cases, detections, misses, execution errors, and control false alarms separately. Public flags are not ground-truth accuracy labels.
+
+The visual suite uses baseline plus three independent deep-copied perturbations, invokes the same validator, matches injected code/sample IDs, and never edits source files. Test no hardcoded detected counts, honest skips for partial inputs, deterministic results, and unchanged inputs.
+
+Simulation/collector timing uses each stream's nominal_rate_hz and clock_id rather than camera FPS. Add cases with 100 Hz state, 20 Hz action, and 30 FPS camera, unknown rate, and within-episode simulation-clock reset. No simulator import is required.
 
 Deliver `03_validation_harness/HANDOFF.md`: actual tests/skips, exact import/signature, CLI changes, fixture report, and deferred physical metrics. Native public-data loader integration is not a reason to wait.
 

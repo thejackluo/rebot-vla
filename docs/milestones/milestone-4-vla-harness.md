@@ -67,6 +67,14 @@ Assert shared approved binding produces stable s1–s6/needs_grounding/null acti
 
 No downloads or robot imports/connections in tests. Deliver `04_vla_harness/HANDOFF.md`: exact signatures, supported/rejected templates, tests/skips, CLI examples, and limitations. Do not expand into training, IK, or hardware.
 
+## Mandatory visual-demo connection
+
+Milestone 2 submits the real public instruction, “Pick up the vial and place it in the rack”, after saving/approving it in the pipeline. Return the actual structured plan bound to that exact annotation revision; the UI must not hardcode a substitute plan.
+
+The visible result shows subgoals, source binding, template/mock provenance, needs_grounding, and execution_allowed=false. Simulation input may use the same reviewed binding, but does not authorize execution or prove a checkpoint exists.
+
+Report boundary defects through the integrator. Do not bypass approval or build another UI to make the demo appear complete.
+
 ## Original component requirements and rationale
 
 Status: component folder/specification created. No checkpoint, language parser, model adapter, or execution environment is implemented here.

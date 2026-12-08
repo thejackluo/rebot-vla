@@ -10,13 +10,15 @@ This is the concrete first-release projection of [the shared contract](data-cont
 - Milestone 2 owns `02_episode_review/**`: local HTTP application, static browser UI, audio capture.
 - Milestone 3 owns `03_validation_harness/**`: validation engine, legacy bridge, fixture harness.
 - Milestone 4 owns `04_vla_harness/**`: task-plan/mock-policy interface.
-- The integrator alone edits root dependency/configuration files, shared docs/fixtures, CI, and cross-component tests.
+- The integrator alone edits root dependency/configuration files, shared docs/fixtures, and CI. Milestone 2 owns real-service integration tests inside `02_episode_review/integration_tests/` after merge; it may import but not edit siblings there.
 
 Workers exchange **plain JSON-compatible Python dictionaries**, not custom classes imported from another worker. Each can start with the shared fixture and test doubles. Only the application composition root connects real implementations after merge.
 
 Numbered folders are ownership boundaries, not Python package names. Put importable packages inside them: `01_data_pipeline/data_pipeline/`, `02_episode_review/episode_review/`, `03_validation_harness/data_checker/`, `04_vla_harness/vla_harness/`. Each worker creates `run_tests.py` in its numbered root; it adds only that root to sys.path and runs unittest discovery in its `tests/`.
 
 For production composition only, `02_episode_review/run.py` resolves repository-relative sibling roots and adds those roots to sys.path before importing public services. No editable install/root packaging change is required. Never use a numbered directory as a Python identifier.
+
+Milestone 2 has independent development and final composed-demo stages. Only its independent suite prohibits sibling imports; its explicit integration runner must use actual implementations. A pending real-service/browser check means the visual demo is not done. This is part of Milestone 2, not a fifth milestone.
 
 Do not copy another worker's implementation into your folder. A missing sibling is an explicit unavailable feature, not permission to return fabricated success.
 
@@ -54,7 +56,7 @@ Required keys are demonstrated in `episode_bundle` in the shared fixture:
 - `schema_version`: `rebot.parallel/1`.
 - `episode_key`: opaque URL-safe ID, stable for source ID/revision/episode identity; not a filesystem path.
 - `source`: `source_id`, immutable `revision`, `kind`, `population`, `permissions`, and `hashes`.
-  - Kinds: `lerobot`, `collector_csv`, `video_only`, `fixture`.
+  - Kinds: `lerobot`, `collector_csv`, `simulation_export`, `video_only`, `fixture`.
   - Populations: `physical`, `simulation`, `synthetic_fixture`, `mixed`, `unknown`.
   - Permissions: `unverified`, `permitted`, `restricted`. Availability does not establish redistribution permission.
 - `episode_index`: integer or null; `duration_s`, `fps`: positive finite number or null.
@@ -65,7 +67,9 @@ Required keys are demonstrated in `episode_bundle` in the shared fixture:
 - `capabilities`: dictionary of declared available/missing/unknown capabilities; preserve evidence limitations.
 - `quality_events`: list of source-quality observations, including non-finite source tokens.
 
-Each numeric stream has `names`, per-channel `units`, `semantics`, `clock_id`, `population`, and `samples`. Semantics are `measured_position`, `commanded_position`, `relative_leader_position`, or `unknown`. Do not infer them from feature names alone.
+Each numeric stream has `names`, per-channel `units`, `semantics`, `clock_id`, `population`, `nominal_rate_hz` (positive finite number/null), and `samples`. Semantics are `measured_position`, `commanded_position`, `relative_leader_position`, or `unknown`. Do not infer them from feature names alone.
+
+Timing-gap expectations use the stream's nominal_rate_hz, never the camera's FPS for heterogeneous collector/simulation streams. With unknown rate, still check finite/order/repeated times but mark rate-based gap/drop metrics unavailable. Simulation provenance follows the [simulation contract](simulation-interface-contract.md).
 
 Each sample has `sample_id`, `frame_index` (integer/null), `t_s` (finite/null), `values` (list), and `source_ref` (file ID and original row). Extra source-clock nanoseconds are preserved as **integer strings**, not rounded floats. Samples retain source order.
 
@@ -120,6 +124,7 @@ put_audio(episode_key: str, content: bytes, content_type: str) -> dict
 resolve_media(media_id: str) -> dict  # path, content_type; internal service use only
 preview_export(episode_key: str, purpose: str) -> dict
 export_episode(episode_key: str, purpose: str) -> dict
+reopen_export(export_id: str) -> dict
 ```
 
 New record uses expected revision 0 and returns revision 1; updates require current latest revision and return +1. Concurrent stale writes fail without modifying prior data.
@@ -130,7 +135,7 @@ Accepted base MIME types: audio/webm, audio/ogg, audio/mp4, audio/wav; parameter
 
 Export purposes initially supported: `annotation_only`, `failure_analysis`. `robot_action_candidate` returns an eligibility report with explicit unmet requirements, **not a fabricated native dataset**.
 
-Export result: `schema_version`, `export_id`, `purpose`, `episode_key`, `included_records` (exact IDs/revisions), `excluded_records` (IDs/reasons), `source_ref`, `asset_refs`, `limitations`, `eligibility`, `manifest_media_id`, and `manifest_path` (local service use only). Register the manifest as a generated workspace media asset so the UI can retrieve it through the media route.
+Export result: `schema_version`, `export_id`, `purpose`, `episode_key`, `included_records` (exact IDs/revisions), `excluded_records` (IDs/reasons), `source_ref`, `simulation_ref` (bundle simulation object or null), `asset_refs`, `limitations`, `eligibility`, `manifest_media_id`, and `manifest_path` (local service use only). Register the manifest as a generated workspace media asset so the UI can retrieve it through the media route.
 
 Exact nested shapes:
 
@@ -142,6 +147,8 @@ Exact nested shapes:
 - eligibility: `{status:"eligible"|"blocked"|"undecided",purpose,reasons:[{code,message},...],robot_action_candidate:false}`. First release never sets the final flag true; model-ready/native conversion is deferred.
 
 `preview_export` has the same selection/eligibility fields but null export ID/manifest references and writes nothing. Annotation-only export includes approved annotation revisions, their permitted local audio references, and source references; does not copy third-party source footage. Failure-analysis export also includes relevant reviewed errors/evidence, with unknown/rejected states visible. Keep unreviewed/contradictory positive labels excluded with reasons.
+
+Annotation-only exports also link associated immutable validation reports and mock harness runs as evidence, never expert targets. `reopen_export` resolves a registered export ID, not a browser-supplied path, and returns `{manifest,records,assets}` for the exact archived record revisions selected at export. Assets report IDs/availability. Reopening does not change active annotations or silently rebind a different source revision.
 
 Domain failures use built-in `ValueError` with first argument a dict: `code`, `message`, `details`. Codes include `not_found`, `invalid_record`, `revision_conflict`, `unsupported_version`, `unsafe_path`, `unsupported_media`, `payload_too_large`, `unavailable`, `unsupported_export`. This avoids needing a sibling's exception class during parallel work.
 
@@ -170,6 +177,14 @@ Include `unit` (string/null) when a measurement/threshold is numeric. Metrics ar
 Aggregate: any evaluated fail → fail; otherwise evaluated warning → warn; otherwise a required skipped/error check → incomplete; otherwise pass. Always expose coverage/errors separately. Never infer successful task outcome.
 
 Emit all seven check IDs: `schema`, `finite`, `timing`, `media_presence`, `joint_limits`, `motion`, `tracking`. Unsupported physical checks are skipped with null severity and explicit prerequisite reason.
+
+Also implement `data_checker.validation.run_fault_suite(bundle: dict, config: dict | None = None) -> dict`. It validates a baseline and three independent deep-copied perturbations using the same validate_episode, without writing source files.
+
+Return `schema_version`, `run_id`, `episode_key`, `test_mode="controlled_faults"`, `baseline_report`, `cases`, `summary`, `training_eligible=false`.
+
+Each case has `case_id`, `expected_code`, `injected_sample_ids`, `observed_codes`, `outcome` (`detected`, `missed`, `skipped`, `error`), `reason`, and actual `report` or null. Summary counts eligible/detected/missed/skipped/errors.
+
+Required cases: duplicate a valid timestamp (`timing.non_monotonic`), replace a finite action value with null plus a NaN quality event (`finite.invalid_action`), truncate a compatible action vector (`schema.invalid_shape`). Match the expected code and affected injected sample, not an unrelated pre-existing finding. Missing prerequisites skip honestly. Public baseline flags are not ground-truth corruption labels.
 
 ## Milestone 4: pure harness boundary
 
@@ -203,7 +218,9 @@ Use the same ValueError error shape for malformed envelopes. Unsupported/ambiguo
 
 ## Milestone 2: composition and HTTP boundary
 
-Implement `episode_review.app.create_app(pipeline, validator=None, harness=None)` for dependency injection. Tests pass local fakes implementing the exact boundaries. The production launcher imports real siblings only at composition time. Missing validator/harness → explicit 503 for that feature; never silently substitute test fakes.
+Implement `episode_review.app.create_app(pipeline, validator=None, harness=None, fault_runner=None)` for dependency injection. Tests pass local fakes implementing the exact boundaries. Production imports real siblings only at composition time. Missing validator/harness/fault runner → explicit 503 for that feature; never silently substitute fakes.
+
+Launcher `--demo` mode requires the actual pipeline, validator, fault runner, harness, selected pinned public source, and both registered camera files. Otherwise fail startup with an actionable error. This is not a substitute for real browser playback/microphone acceptance; partial development mode without --demo remains available.
 
 Routes:
 
@@ -214,8 +231,10 @@ Routes:
 - `POST /api/episodes/{key}/audio` multipart `file` → stored audio reference.
 - `GET /api/media/{media_id}` → registered media bytes, including seeking/range behavior verified on target browser.
 - `POST /api/episodes/{key}/validate` with `{config}` → report; persist as immutable validation_report through the pipeline.
+- `POST /api/episodes/{key}/fault-tests` with `{config}` → actual controlled experiment on deep copies. The UI labels/downloads this as injected-copy evidence, not cleaned or original data.
 - `POST /api/episodes/{key}/export-preview` with `{purpose}` → preview.
 - `POST /api/episodes/{key}/exports` with `{purpose}` → result.
+- `GET /api/exports/{export_id}` → reopened `{manifest,records,assets}`; sanitize nested manifest_path.
 - `POST /api/episodes/{key}/harness` with request dict → harness run, persisted as immutable harness_run.
 
 Plain successful response = boundary result, no extra success envelope. Do not JSON-expose resolved filesystem paths: set export `manifest_path` to null in HTTP responses and use manifest_media_id for retrieval. Error response = `{error:{code,message,details}}`.
@@ -230,5 +249,6 @@ Serve UI and API same-origin on loopback, default `127.0.0.1:8765`. Reject unapp
 - Each worker puts tests under its numbered root's `tests/`, imports no sibling to pass its independent suite, and runs `python <numbered-root>/run_tests.py`. The runner discovers `test_*.py`, propagates failures, and lists actual skips.
 - Record actual passes/failures/skips, not just a successful exit string.
 - Contract mocks are permitted in isolated tests, never in production by silent fallback.
-- After merge, the integrator runs real implementations together and performs playback/microphone checks. Four green isolated suites do not establish end-to-end success.
+- After merge, Milestone 2 completes its actual-service integration runner and visual checklist; the integrator reviews/runs these and resolves shared/root changes. Four green isolated suites do not establish end-to-end success.
+- A presentation-ready release requires the actual public-data visual acceptance in Milestone 2. Synthetic-only, missing-service, or unplayed-video results remain blocked, not complete.
 - Do not edit shared docs/fixtures, root requirements, or sibling files from a worker branch. Report needed changes in that worker's handoff.

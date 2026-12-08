@@ -14,6 +14,7 @@ Detailed boundary contracts:
 
 - [Natural-language task outputs](task-interface-contract.md): task request/plan, grounding, controller handoff, and execution events.
 - [LeRobot handoff](lerobot-interface-contract.md): native v3 storage versus project annotations, raw recorder inputs, and task/video/sample bindings.
+- [Simulation handoff](simulation-interface-contract.md): native simulated data or direct exports, engine/model/seed provenance, per-stream clocks/rates, and outcome evidence.
 
 Those profiles share the IDs and semantics defined here. They are written specifications, not implemented validators.
 

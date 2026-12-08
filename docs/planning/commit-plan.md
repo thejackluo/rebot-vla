@@ -14,7 +14,7 @@ This is an organizational checkpoint, not an implementation milestone.
 
 ### C1 — `docs: freeze four parallel milestone contracts`
 
-Include the four files under `docs/milestones/`, their dispatch README, shared protocol/JSON fixture, navigation-only SPEC.md pointers, and reviewed index/roadmap/progress updates.
+Include the four files under `docs/milestones/`, their dispatch README, updated protocol/JSON fixture, simulation input contract, SPEC.md pointers, and reviewed indexes/plans. Freeze the final version containing public-demo integration, fault_runner, reopen_export, and per-stream rates; do not launch from the earlier incomplete boundary.
 
 Checks before committing: relative links, JSON syntax, exactly four milestone-N files, valid public signatures, non-overlapping ownership, and numbered-directory/package distinction.
 
@@ -28,21 +28,22 @@ These are suggested reviewable chunks, not rigid counts. Every commit touches on
 
 ### Milestone 1 branch
 
-1. `feat(pipeline): add frozen records and source adapters` — native/collector/fixture/video boundaries plus offline fixtures.
+1. `feat(pipeline): add frozen records and source adapters` — native/collector/simulation/fixture/video boundaries plus offline fixtures.
 2. `feat(pipeline): persist revisioned records and audio safely` — conflicts, approvals, interrupted saves, path checks.
-3. `feat(pipeline): export and reopen reviewed annotations` — selection/eligibility/exclusions/CLI and HANDOFF.
+3. `feat(pipeline): export reopen and prepare public demo inputs` — evidence/exclusions/CLI, actual pinned-source registration/media verification, DEMO_INPUT and HANDOFF.
 
 ### Milestone 2 branch
 
 1. `feat(review): add injected local API and source viewer` — factory, frozen endpoints, test doubles, playback/trace state.
 2. `feat(review): add revision-aware labels and audio capture` — editor, recording lifecycle, error review, endpoint/browser tests.
 3. `feat(review): connect export and mock-run panels` — exact boundaries, graceful unavailable features, launcher/dependencies/HANDOFF.
+4. After sibling merge: `test(review): complete actual public pipeline demo` — real-service runner, controlled-fault UI, export reopening, --demo readiness, browser/device acceptance, DEMO.md. This completes Milestone 2 rather than creating another milestone.
 
 ### Milestone 3 branch
 
 1. `test(validation): characterize invalid and short input cases` — independent regression fixtures and failing expectations.
 2. `fix(validation): add finite preflight and explicit coverage` — pure core, required-check aggregation, no inferred eligibility.
-3. `feat(validation): bridge legacy CLI and emit defect evidence` — compatibility/report tests and HANDOFF.
+3. `feat(validation): bridge legacy CLI and expose controlled fault runs` — actual run_fault_suite boundary, heterogeneous-clock tests, reports/HANDOFF.
 
 ### Milestone 4 branch
 
@@ -67,7 +68,7 @@ Review test-proven local requirements, update root dependency/environment files 
 
 ### C3 — `test: verify composed review validation and mock pipeline`
 
-Add cross-component integration tests and actual manual browser/device evidence. Run all four independent suites plus real composition: source → validate → annotate → approve → reload → export/reopen → mock instruction binding.
+Review/run Milestone 2's composed tests and actual browser/device evidence; add root CI only as needed. Run four independent suites plus real source → validate → annotate/approve/reload → controlled faults → bound mock plan → export/reopen. Milestone 2 writes component-local integration code; the integrator owns shared/root fixes.
 
 Failures, skipped prerequisites, and source/media permissions stay visible. Do not test robot motion or publish private samples.
 

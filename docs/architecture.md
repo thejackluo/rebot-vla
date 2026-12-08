@@ -23,6 +23,8 @@ The viewer and checker share records rather than parsing each other's prose. Aud
 
 The first selected source is [SO-101 real manual](data/dataset-profile.md), pinned by revision. Its metadata declares two video cameras, mixed arm/gripper units, and no audio; labeling is explicitly post-hoc.
 
+Simulation feeds the same pipeline through native simulated LeRobot data or the [direct simulation-export contract](data/simulation-interface-contract.md). Preserve engine/model/seed, per-stream simulation clocks/rates, and outcome evidence. The first release needs adapter tests, not a new simulator or a claim of a physics rollout.
+
 The future team source is the existing collector, including Janhavi's producer per Jack's update and the locally inspected `data-collect` CSV interface. Confirm whether they are the same implementation before fixing its adapter. Collection stays upstream; this project consumes exports rather than duplicates the recorder.
 
 ## Natural language to joint targets: future harness stage
@@ -79,7 +81,7 @@ Keep dataset adapters, validation, annotation storage, and exports usable indepe
 
 The parallel release assignments now specify one local FastAPI/Uvicorn + vanilla-browser stack rather than leaving each worker to choose a framework. Verify/pin tested versions during implementation; changing this decision requires integrator review. Do not require the robot's software stack to open a recorded episode. See [open design decisions](planning/design-decisions.md).
 
-Implementation authority is now [four parallel milestone files](milestones/README.md) and the [frozen boundary](data/parallel-contract.md). Workers can start independently against fixture dictionaries and injected test doubles. Real composition still needs source/media/store/checker readiness; integration is a release gate, not a fifth milestone. The older story roadmap remains supporting rationale.
+Implementation authority is now [four parallel milestone files](milestones/README.md) and the [frozen boundary](data/parallel-contract.md). Workers start independently against fixture dictionaries/doubles. Milestone 2 then owns final actual-service/public-data visual composition and its test runner after merge; it is not complete at the independent-test stage. This is not a fifth milestone. The old story roadmap remains supporting rationale.
 
 The first-release application stack is fixed for these assignments: Python services and a FastAPI/Uvicorn local composition layer with vanilla browser UI. This is a specification choice, not a claim that dependencies or an application have been installed. Numbered ownership roots contain normal importable package names.
 

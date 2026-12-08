@@ -20,6 +20,7 @@ docs/
   data/
     parallel-contract.md
     parallel-v1.fixture.json
+    simulation-interface-contract.md
     data-contract.md
     task-interface-contract.md
     lerobot-interface-contract.md
@@ -53,6 +54,7 @@ docs/
 - [Data contract](data/data-contract.md)
 - [Natural-language task output contract](data/task-interface-contract.md)
 - [LeRobot recording, video, and annotation contract](data/lerobot-interface-contract.md)
+- [Simulation inputs and simulation-clock contract](data/simulation-interface-contract.md)
 - [Architecture and scope](architecture.md)
 - [Repository inspection and ReBot integration](data/repository-integration.md)
 - [Selected public dataset and verified metadata](data/dataset-profile.md)

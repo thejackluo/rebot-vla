@@ -40,6 +40,20 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+# Pure frozen-bundle validation and legacy bridge. These imports remain local
+# to the numbered component so the old CLI can be used independently.
+try:
+    from data_checker.legacy_bridge import bundle_from_legacy_dataset
+    from data_checker.validation import validate_episode
+except ModuleNotFoundError:
+    # Running this file directly from 03_validation_harness/ places its parent
+    # on sys.path; add it explicitly when launched by an absolute path.
+    component_root = Path(__file__).resolve().parent
+    if str(component_root) not in sys.path:
+        sys.path.insert(0, str(component_root))
+    from data_checker.legacy_bridge import bundle_from_legacy_dataset
+    from data_checker.validation import validate_episode
+
 # ---------------------------------------------------------------------------
 # Thresholds. Angles are in DEGREES here and converted to the dataset's units.
 # Tune these once you have real reBot data.
@@ -505,6 +519,7 @@ def main() -> None:
     p.add_argument("--state-key", default="observation.state")
     p.add_argument("--action-key", default="action")
     p.add_argument("--gripper", help="name of the gripper joint (default: any joint with 'gripper' in its name)")
+    p.add_argument("--validation-json", help="also write the frozen rebot.parallel/1 validation reports to this JSON file")
     args = p.parse_args()
 
     ds = load_dataset(Path(args.root).expanduser(), args.state_key, args.action_key)
@@ -518,6 +533,42 @@ def main() -> None:
     report = analyze(ds, load_limits(args, ds.joint_names), load_labels(args.labels), args.units, gripper_idx)
     out = Path(args.out)
     write_outputs(report, ds, out, args.units)
+
+    if args.validation_json:
+        labels = load_labels(args.labels)
+        validation_reports = []
+        episode_indexes = sorted(ds.frames["episode_index"].dropna().unique())
+        for raw_episode_index in episode_indexes:
+            episode_index = int(raw_episode_index)
+            success = "unknown"
+            if labels:
+                labeled, _notes = labels.get(episode_index, (None, ""))
+                if labeled is True:
+                    success = "success"
+                elif labeled is False:
+                    success = "failure"
+            bundle = bundle_from_legacy_dataset(
+                ds,
+                episode_index,
+                outcome=success,
+                units=args.units,
+                state_key=args.state_key,
+                action_key=args.action_key,
+            )
+            validation_reports.append(validate_episode(bundle, {"gap_factor": CONFIG["gap_factor"]}))
+
+        validation_path = Path(args.validation_json)
+        validation_path.parent.mkdir(parents=True, exist_ok=True)
+        validation_payload = {
+            "schema_version": "rebot.validation-batch/1",
+            "dataset_root": str(ds.root),
+            "reports": validation_reports,
+        }
+        validation_path.write_text(
+            json.dumps(validation_payload, indent=2, allow_nan=False) + "\n",
+            encoding="utf-8",
+        )
+        print(f"Validation JSON: {validation_path}")
 
     c = report["status"].value_counts().to_dict()
     print(f"{len(report)} episodes: {c.get('pass', 0)} pass, {c.get('warn', 0)} warn, {c.get('fail', 0)} fail")

@@ -30,6 +30,7 @@
         "units": ["deg", "deg", "normalized_percent"],
         "semantics": "measured_position",
         "clock_id": "episode-fixture",
+        "nominal_rate_hz": 10,
         "population": "synthetic_fixture",
         "samples": [
           {"sample_id": "state-0", "frame_index": 0, "t_s": 0.0, "values": [0.0, 10.0, 80.0], "source_ref": {"file_id": "table-0", "row": 0}},
@@ -43,6 +44,7 @@
         "units": ["deg", "deg", "normalized_percent"],
         "semantics": "commanded_position",
         "clock_id": "episode-fixture",
+        "nominal_rate_hz": 10,
         "population": "synthetic_fixture",
         "samples": [
           {"sample_id": "action-0", "frame_index": 0, "t_s": 0.0, "values": [1.0, 11.0, 70.0], "source_ref": {"file_id": "table-0", "row": 0}},
