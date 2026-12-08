@@ -6,6 +6,9 @@
   window.createApp = function createApp() {
     if (started) return;
     started = true;
+    // The recording selector remains available above the footage on small
+    // screens; keep the full index accessible without pushing the video away.
+    if (window.innerWidth <= 760) $("recording-index").open = false;
     bindEvents();
     updateAudioUi();
     loadEpisodes();
@@ -57,7 +60,19 @@
   };
 
   const PHASE_ORDER = ["approach", "grasp", "lift", "transport", "place", "release", "retreat", "recover", "other"];
-  const TRACE_COLORS = ["#58a6ff", "#3fb950", "#d29922", "#bc8cff", "#39c5cf", "#ff7b72", "#a5d6ff", "#7ee787"];
+  // Keep the plots on the same documented design tokens as the HTML.
+  const theme = getComputedStyle(document.documentElement);
+  const themeValue = (name) => theme.getPropertyValue(name).trim();
+  const TRACE_COLORS = [1, 2, 3, 4].map((index) => themeValue(`--trace-${index}`));
+  const CHART_THEME = {
+    paper: themeValue("--paper"),
+    ink: themeValue("--ink"),
+    muted: themeValue("--muted"),
+    line: themeValue("--line"),
+    accent: themeValue("--accent"),
+    font: `${themeValue("--text-xs")} ${themeValue("--font-sans")}`,
+    mono: `${themeValue("--text-xs")} ${themeValue("--font-mono")}`,
+  };
 
   // ---------------------------------------------------------------- helpers
   function esc(value) {
@@ -466,6 +481,7 @@
       .join("");
 
     const task = bundle.task || {};
+    $("recording-task").textContent = task.text || "No publisher instruction supplied.";
     $("episode-meta").innerHTML = [
       ["episode_key", bundle.episode_key],
       ["episode_index", bundle.episode_index],
@@ -504,16 +520,20 @@
 
   function renderEpisodeList() {
     const container = $("episode-list");
+    $("episode-count").textContent = String(state.episodes.length).padStart(2, "0");
     if (!state.episodes.length) {
       container.innerHTML = '<div class="hint">No episodes registered.</div>';
       return;
     }
     container.innerHTML = state.episodes
       .map(
-        (episode) => `
-        <button type="button" class="episode-item ${episode.episode_key === state.episodeKey ? "active" : ""}" data-episode-key="${esc(episode.episode_key)}">
-          ${esc(episode.episode_key)}
-          <span class="small">${esc(episode.task_text || "no task text")} · ${esc(episode.outcome || "unknown")} · ${fmt(episode.duration_s)} s</span>
+        (episode, index) => `
+        <button type="button" class="episode-item ${episode.episode_key === state.episodeKey ? "active" : ""}" data-episode-key="${esc(episode.episode_key)}" aria-current="${episode.episode_key === state.episodeKey ? "true" : "false"}" aria-label="Recording ${String(index + 1).padStart(2, "0")}, ${fmt(episode.duration_s)} seconds, outcome ${esc(episode.outcome || "unknown")}" title="${esc(episode.episode_key)}">
+          <span class="episode-index">${String(index + 1).padStart(2, "0")}</span>
+          <span>
+            <span class="episode-name">Recording</span>
+            <span class="small">${fmt(episode.duration_s)} s</span>
+          </span>
         </button>`,
       )
       .join("");
@@ -523,8 +543,8 @@
     const select = $("episode-select");
     select.innerHTML = state.episodes
       .map(
-        (episode) =>
-          `<option value="${esc(episode.episode_key)}">${esc(episode.episode_key)} — ${esc(episode.task_text || "no task text")}</option>`,
+        (episode, index) =>
+          `<option value="${esc(episode.episode_key)}">Recording ${String(index + 1).padStart(2, "0")} · ${fmt(episode.duration_s)} s</option>`,
       )
       .join("");
     if (state.episodeKey) select.value = state.episodeKey;
@@ -557,8 +577,8 @@
     tabs.innerHTML = state.cameras
       .map(
         (camera, index) => `
-        <button type="button" class="tab ${index === state.cameraIndex ? "active" : ""}" data-camera-index="${index}">
-          ${esc(camera.camera_id)} <span class="muted">(${esc(camera.availability || "unknown")})</span>
+        <button type="button" class="tab ${index === state.cameraIndex ? "active" : ""}" data-camera-index="${index}" aria-pressed="${index === state.cameraIndex}">
+          ${esc(camera.camera_id)}${camera.availability === "available" ? "" : ` <span class="muted">(${esc(camera.availability || "unknown")})</span>`}
         </button>`,
       )
       .join("");
@@ -1217,8 +1237,11 @@
       : '<span class="hint">No named robot streams. Annotation-only mode is available.</span>';
 
     const rect = canvas.getBoundingClientRect();
-    const width = Math.max(320, Math.round(rect.width));
-    const height = Math.max(150, entries.length * 46 + 30);
+    // Hidden disclosures have no layout yet; draw at the real size on toggle.
+    if (rect.width === 0) return;
+    const width = Math.round(rect.width);
+    const rowHeight = 84;
+    const height = Math.max(150, entries.length * rowHeight + 76);
     const dpr = window.devicePixelRatio || 1;
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
@@ -1226,17 +1249,17 @@
     const ctx = canvas.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = "#0c1219";
+    ctx.fillStyle = CHART_THEME.paper;
     ctx.fillRect(0, 0, width, height);
 
     if (!entries.length) {
-      ctx.fillStyle = "#93a4b8";
-      ctx.font = "13px system-ui, sans-serif";
+      ctx.fillStyle = CHART_THEME.muted;
+      ctx.font = CHART_THEME.font;
       ctx.fillText("No robot streams — annotation-only mode remains usable.", 18, 32);
       return;
     }
 
-    const pad = { left: 132, right: 18, top: 18, bottom: 20 };
+    const pad = { left: 16, right: 74, top: 34, bottom: 36 };
     const plotWidth = width - pad.left - pad.right;
     const duration =
       state.duration ??
@@ -1247,10 +1270,11 @@
         ),
       );
 
-    ctx.font = "11px system-ui, sans-serif";
+    ctx.font = CHART_THEME.font;
     entries.forEach((entry, row) => {
-      const top = pad.top + row * 46;
-      const bottom = top + 34;
+      const top = pad.top + row * rowHeight;
+      const bottom = top + 70;
+      const plotTop = top + 36;
       const values = entry.samples
         .map((sample) => num(sample.values?.[entry.index]))
         .filter((value) => value !== null);
@@ -1260,18 +1284,18 @@
         min -= 0.5;
         max += 0.5;
       }
-      ctx.strokeStyle = "#223040";
+      ctx.strokeStyle = CHART_THEME.line;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(pad.left, bottom);
       ctx.lineTo(width - pad.right, bottom);
       ctx.stroke();
 
-      ctx.fillStyle = "#c8d5e5";
-      ctx.fillText(`${entry.streamName}/${entry.name}`, 8, top + 12);
-      ctx.fillStyle = "#93a4b8";
-      ctx.fillText(`[${entry.unit ?? "unit unknown"}]`, 8, top + 27);
-      ctx.fillText(entry.semantics, 8, top + 40);
+      ctx.fillStyle = CHART_THEME.ink;
+      ctx.font = CHART_THEME.font;
+      ctx.fillText(`${entry.streamName} / ${entry.name}`, pad.left, top + 12);
+      ctx.fillStyle = CHART_THEME.muted;
+      ctx.fillText(`[${entry.unit ?? "unit unknown"}]`, pad.left, top + 28);
 
       const color = TRACE_COLORS[row % TRACE_COLORS.length];
       ctx.strokeStyle = color;
@@ -1286,7 +1310,7 @@
           return;
         }
         const x = pad.left + (clamp(t, 0, duration) / duration) * plotWidth;
-        const y = bottom - ((value - min) / (max - min)) * (bottom - top - 4) - 2;
+        const y = bottom - ((value - min) / (max - min)) * (bottom - plotTop - 4) - 2;
         if (!drawing) {
           ctx.moveTo(x, y);
           drawing = true;
@@ -1296,22 +1320,31 @@
       });
       ctx.stroke();
 
-      ctx.fillStyle = "#93a4b8";
+      ctx.fillStyle = CHART_THEME.muted;
+      ctx.font = CHART_THEME.mono;
       ctx.textAlign = "right";
-      ctx.fillText(fmt(max, 2), pad.left - 6, top + 10);
-      ctx.fillText(fmt(min, 2), pad.left - 6, bottom);
+      ctx.fillText(fmt(max, 2), width - 8, plotTop + 8);
+      ctx.fillText(fmt(min, 2), width - 8, bottom);
       ctx.textAlign = "left";
     });
 
     const playheadX = pad.left + (clamp(state.episodeTime, 0, duration) / duration) * plotWidth;
-    ctx.strokeStyle = "#f0d48a";
+    ctx.strokeStyle = CHART_THEME.accent;
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(playheadX, pad.top - 6);
+    ctx.moveTo(playheadX, pad.top);
     ctx.lineTo(playheadX, height - pad.bottom + 6);
     ctx.stroke();
-    ctx.fillStyle = "#f0d48a";
-    ctx.fillText(`${fmt(state.episodeTime, 3)} s`, playheadX + 4, pad.top + 2);
+    ctx.fillStyle = CHART_THEME.accent;
+    ctx.font = CHART_THEME.mono;
+    ctx.fillText(`${fmt(state.episodeTime, 3)} s`, clamp(playheadX + 4, pad.left, width - 96), 16);
+    ctx.fillStyle = CHART_THEME.muted;
+    ctx.fillText("0", pad.left, height - 8);
+    ctx.textAlign = "center";
+    ctx.fillText(plotWidth < 220 ? "Time (s)" : "Episode time (s)", pad.left + plotWidth / 2, height - 8);
+    ctx.textAlign = "right";
+    ctx.fillText(fmt(duration, 2), width - pad.right, height - 8);
+    ctx.textAlign = "left";
   }
 
   // ---------------------------------------------------------------- audio
@@ -2715,6 +2748,9 @@
 
   // ---------------------------------------------------------------- events
   function bindEvents() {
+    $("trace-details").addEventListener("toggle", () => {
+      if ($("trace-details").open) drawTraces();
+    });
     $("episode-select").addEventListener("change", (event) => {
       const key = event.target.value;
       requestNavigation(() => loadEpisode(key));

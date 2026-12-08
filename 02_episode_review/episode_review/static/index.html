@@ -3,49 +3,71 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>reBot episode review</title>
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="A local workbench for reviewing robot recordings, annotating observed actions, and preserving evidence.">
+  <title>Demonstration review · ReBot</title>
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
+  <a class="skip-link" href="#workspace">Skip to recording</a>
   <header class="topbar">
-    <div class="brand">
-      <h1>reBot episode review</h1>
-      <span id="connection-status" class="badge badge-neutral">loading</span>
-    </div>
-    <div class="episode-picker">
-      <label for="episode-select">Episode</label>
-      <select id="episode-select"></select>
-      <button id="refresh-episodes" type="button" class="secondary">Refresh</button>
+    <div class="topbar-inner">
+      <a class="brand" href="#workspace" aria-label="ReBot review workspace">reBot<span>Research workbench</span></a>
+      <nav class="topnav" aria-label="Workbench sections">
+        <a href="#workspace">Review</a>
+        <a href="#checks">Checks</a>
+        <a href="#export">Export</a>
+        <a href="#mock-plan">Mock plan</a>
+      </nav>
+      <div class="topbar-status">
+        <span id="connection-status" class="badge badge-neutral" role="status">Loading</span>
+      </div>
     </div>
   </header>
 
+  <div class="page">
+  <div class="page-intro">
+    <div>
+      <h1>Demonstration review.</h1>
+      <p>Inspect footage, review signals, and annotate observed actions.</p>
+    </div>
+    <div class="episode-picker">
+      <label for="episode-select">Current recording
+        <select id="episode-select"></select>
+      </label>
+      <button id="refresh-episodes" type="button" class="quiet">Refresh</button>
+    </div>
+  </div>
   <div id="global-message" class="message hidden" role="status" aria-live="polite"></div>
 
   <main class="layout">
-    <aside class="panel episodes-panel">
-      <h2>Episodes</h2>
-      <div id="episode-list" class="episode-list"></div>
-      <section class="meta">
-        <h3>Source</h3>
-        <dl id="source-meta"></dl>
-        <h3>Episode</h3>
-        <dl id="episode-meta"></dl>
-        <h3>Capabilities &amp; quality</h3>
-        <dl id="capabilities-meta"></dl>
-        <h3>Simulation provenance</h3>
-        <dl id="simulation-meta"></dl>
-      </section>
+    <aside class="episodes-panel" aria-labelledby="recordings-heading">
+      <details id="recording-index" class="recording-index" open>
+      <summary class="recordings-heading">
+        <h2 id="recordings-heading">Recordings</h2>
+        <span id="episode-count" class="collection-count" aria-label="Recording count"></span>
+      </summary>
+      <nav id="episode-list" class="episode-list" aria-label="Select a recording"></nav>
+      <details class="meta">
+        <summary>Recording information</summary>
+        <details><summary>Source details</summary><dl id="source-meta"></dl></details>
+        <details><summary>Episode details</summary><dl id="episode-meta"></dl></details>
+        <details><summary>Capabilities &amp; quality</summary><dl id="capabilities-meta"></dl></details>
+        <details><summary>Simulation provenance</summary><dl id="simulation-meta"></dl></details>
+      </details>
+      </details>
     </aside>
 
-    <section class="panel media-panel">
-      <div class="panel-head">
-        <h2>Media</h2>
+    <section id="workspace" class="media-panel" aria-labelledby="recording-heading" tabindex="-1">
+      <div class="section-heading">
+        <h2 id="recording-heading">Recording</h2>
         <span id="mapping-badge" class="badge badge-neutral">no media</span>
       </div>
-      <div id="camera-tabs" class="tabs"></div>
+      <p id="recording-task" class="recording-task"></p>
+      <div id="camera-tabs" class="tabs" role="group" aria-label="Camera"></div>
       <div class="video-wrap">
-        <video id="episode-video" playsinline preload="metadata"></video>
-        <div id="video-error" class="media-error hidden"></div>
+        <video id="episode-video" playsinline preload="metadata" aria-label="Selected camera footage"></video>
+        <div id="video-error" class="media-error hidden" role="status"></div>
       </div>
       <div class="transport">
         <button id="play-pause" type="button" disabled>Play</button>
@@ -54,14 +76,17 @@
       </div>
       <div id="segment-note" class="hint">Select an episode to inspect its media.</div>
 
-      <h3>Named traces</h3>
-      <div id="trace-legend" class="trace-legend"></div>
-      <canvas id="trace-canvas" width="900" height="260" aria-label="Episode traces"></canvas>
+      <details id="trace-details" class="disclosure trace-details">
+        <summary>Robot signals <span class="muted">State &amp; action traces</span></summary>
+        <p class="hint">Each channel uses its own vertical scale. Units and missing samples are preserved.</p>
+        <div id="trace-legend" class="trace-legend"></div>
+        <canvas id="trace-canvas" width="900" height="260" role="img" aria-label="Named state and action traces, with individual channel units, over episode time in seconds"></canvas>
+      </details>
     </section>
 
-    <section class="panel editor-panel">
-      <div class="panel-head">
-        <h2>Labels</h2>
+    <section class="editor-panel" aria-labelledby="annotation-heading">
+      <div class="section-heading">
+        <h2 id="annotation-heading">Annotate</h2>
         <span id="dirty-badge" class="badge badge-warn hidden">unsaved draft</span>
       </div>
 
@@ -75,13 +100,17 @@
       </div>
 
       <section class="instruction-editor">
-        <h3>Whole-task instruction</h3>
-        <textarea id="instruction-text" rows="3" placeholder="Publisher or reviewed whole-task instruction"></textarea>
+        <h3 id="instruction-heading">Task instruction</h3>
+        <textarea id="instruction-text" rows="2" aria-labelledby="instruction-heading" placeholder="Publisher or reviewed whole-task instruction"></textarea>
         <div class="row wrap">
           <button id="save-instruction" type="button">Save draft</button>
           <button id="approve-instruction" type="button" class="secondary">Approve unchanged</button>
-          <label class="inline">Reviewer <input id="instruction-reviewer" placeholder="required to approve"></label>
         </div>
+        <label class="reviewer-field" for="instruction-reviewer">Reviewer
+          <input id="instruction-reviewer" placeholder="Name required for approval" autocomplete="off">
+        </label>
+        <details class="identity-details">
+        <summary>Project identity</summary>
         <div class="grid two">
           <label>Project task ID
             <input id="project-task-id" placeholder="required when publisher task_id is null">
@@ -91,11 +120,12 @@
           </label>
         </div>
         <div id="identity-note" class="hint">Project identity is used by instruction/label records and mock-harness binding when the publisher exposes no semantic IDs.</div>
+        </details>
         <div id="instruction-state" class="hint">No instruction loaded.</div>
       </section>
 
       <section class="label-editor">
-        <h3>Timed phase, narration, or note</h3>
+        <h3>Timed annotation</h3>
         <div class="grid two">
           <label>Kind
             <select id="label-kind">
@@ -135,22 +165,25 @@
             </select>
           </label>
         </div>
-        <textarea id="label-text" rows="2" placeholder="Manual text is the label; speech is not transcribed"></textarea>
+        <label for="label-text" class="field-label">What did you observe?</label>
+        <textarea id="label-text" rows="3" placeholder="Describe the visible action or add a note."></textarea>
         <div class="row wrap">
           <button id="new-label" type="button" class="secondary">New label</button>
           <button id="save-label" type="button">Save draft</button>
           <button id="approve-label" type="button" class="secondary">Approve unchanged</button>
-          <label class="inline">Reviewer <input id="label-reviewer" placeholder="required to approve"></label>
         </div>
+        <label class="reviewer-field" for="label-reviewer">Reviewer
+          <input id="label-reviewer" placeholder="Name required for approval" autocomplete="off">
+        </label>
         <div id="label-state" class="hint">No timed label selected.</div>
-        <div class="validity-box">
-          <h4>Label validity (pipeline-enforced)</h4>
+        <details class="validity-details">
+          <summary>Label validity <span class="muted">Pipeline checks</span></summary>
           <div id="label-validity" class="list"></div>
-        </div>
+        </details>
       </section>
 
-      <section class="audio-recorder">
-        <h3>Voice note <span class="muted">(optional, post-hoc context)</span></h3>
+      <details class="disclosure audio-recorder">
+        <summary>Voice note <span class="muted">Optional</span></summary>
         <div class="row wrap">
           <button id="record-audio" type="button">Record</button>
           <button id="stop-audio" type="button" class="secondary" disabled>Stop</button>
@@ -159,29 +192,32 @@
         </div>
         <div id="audio-status" class="hint">No clip attached. Manual text remains the label; audio is contextual media.</div>
         <audio id="audio-player" controls class="hidden"></audio>
-      </section>
+      </details>
 
-      <section class="label-list">
-        <h3>Saved timed labels</h3>
+      <details class="disclosure label-list" open>
+        <summary>Saved annotations</summary>
         <div id="label-list" class="list"></div>
-      </section>
+      </details>
     </section>
 
-    <section class="panel review-panel">
-      <h2>Recording checks, findings, and task errors</h2>
-      <p class="hint">These are recording checks, not semantic validation of label meaning. Label validity is shown in the editor.</p>
-      <div class="row wrap">
+    <section id="checks" class="review-panel" aria-labelledby="checks-heading">
+      <div class="section-heading">
+        <h2 id="checks-heading">Recording checks</h2>
         <button id="run-validation" type="button">Run validation</button>
-        <label class="inline grow">Config JSON (optional)
+      </div>
+      <p class="section-intro">Inspect recording integrity. Task outcomes and label approval are reviewed separately.</p>
+      <details class="validation-options">
+        <summary>Validation configuration</summary>
+        <label for="validation-config">Config JSON (optional)
           <input id="validation-config" placeholder='{"required_checks":["schema","finite","timing"]}'>
         </label>
-      </div>
+      </details>
       <div id="validation-status" class="hint">No validation run in this session.</div>
       <div id="validation-summary" class="summary"></div>
       <div id="finding-list" class="list"></div>
 
-      <section class="fault-panel">
-        <h3>Controlled fault tests <span id="fault-injected-badge" class="badge badge-warn hidden">injected copies only</span></h3>
+      <details class="disclosure fault-panel">
+        <summary>Controlled fault tests <span id="fault-injected-badge" class="badge badge-warn hidden">injected copies only</span></summary>
         <p class="hint">Runs the real fault suite on independent deep copies. A detection does not mean the public recording is corrupt; source files are not modified.</p>
         <div class="row wrap">
           <label class="inline grow">Config JSON (optional)
@@ -193,7 +229,7 @@
         <div id="fault-status" class="hint">No controlled fault run in this session.</div>
         <div id="fault-summary" class="summary"></div>
         <div id="fault-cases" class="list"></div>
-      </section>
+      </details>
 
       <form id="finding-review-form" class="subform hidden">
         <h3>Review selected finding</h3>
@@ -208,14 +244,16 @@
           </label>
           <label>Author <input id="finding-author" value="local-reviewer"></label>
         </div>
-        <textarea id="finding-note" rows="2" placeholder="Review note"></textarea>
+        <label for="finding-note" class="field-label">Review note</label>
+        <textarea id="finding-note" rows="2" placeholder="Add context for this decision."></textarea>
         <div class="row">
           <button type="submit">Save finding disposition</button>
           <span id="finding-status" class="hint"></span>
         </div>
       </form>
 
-      <h3>Human task-error annotation</h3>
+      <details class="disclosure error-details">
+      <summary>Add a task error <span class="muted">Human review</span></summary>
       <p class="hint">Separate from automated finding dispositions. Unknown or occluded outcomes stay unknown. Failed attempts and recoveries are separate records.</p>
       <form id="error-form" class="grid two">
         <label>Code
@@ -237,35 +275,37 @@
         <label>Start (episode s) <input id="error-start" type="number" step="0.001" min="0"></label>
         <label>End (episode s, blank for point) <input id="error-end" type="number" step="0.001" min="0"></label>
         <label class="wide">Evidence references <input id="error-evidence" placeholder="record IDs, sample IDs, media IDs (comma separated)"></label>
-        <label class="wide">Description <textarea id="error-description" rows="2" placeholder="What was observed?"></textarea></label>
-        <label class="wide">Suspected cause (kept separate) <textarea id="error-cause" rows="2" placeholder="Do not present inference as confirmation"></textarea></label>
+        <label class="wide" for="error-description">Description <textarea id="error-description" rows="2" placeholder="What was observed?"></textarea></label>
+        <label class="wide" for="error-cause">Suspected cause (kept separate) <textarea id="error-cause" rows="2" placeholder="Do not present inference as confirmation"></textarea></label>
         <label class="wide">Recovery reference <input id="error-recovery" placeholder="optional record ID"></label>
         <div class="row">
           <button type="submit">Save error event</button>
           <span id="error-status" class="hint"></span>
         </div>
       </form>
+      </details>
       <div id="error-list" class="list"></div>
     </section>
 
-    <section class="panel export-panel">
-      <h2>Export preview</h2>
-      <div class="row wrap">
-        <label class="inline">Purpose
+    <section id="export" class="export-panel" aria-labelledby="export-heading">
+      <div class="section-heading"><h2 id="export-heading">Export the evidence</h2></div>
+      <p class="section-intro">Review the selected revisions and exclusions before saving a local manifest.</p>
+      <div class="review-actions">
+        <label for="export-purpose">Purpose
           <select id="export-purpose">
             <option value="annotation_only">annotation_only</option>
             <option value="failure_analysis">failure_analysis</option>
             <option value="robot_action_candidate">robot_action_candidate</option>
           </select>
         </label>
-        <button id="preview-export" type="button">Preview</button>
-        <button id="run-export" type="button" class="secondary">Export</button>
+        <button id="preview-export" type="button" class="secondary">Preview</button>
+        <button id="run-export" type="button">Export</button>
       </div>
       <div id="export-status" class="hint">Preview before saving. Export never claims training readiness.</div>
       <div id="export-result" class="summary"></div>
 
-      <section class="export-reopen">
-        <h3>Reopen archived export</h3>
+      <details class="disclosure export-reopen">
+        <summary>Reopen archived export</summary>
         <p class="hint">Reopens the manifest and exact archived record revisions by export ID. Active annotations may have moved on; the archived packet does not.</p>
         <div class="row wrap">
           <label class="inline grow">Export ID
@@ -280,25 +320,34 @@
           <button id="download-reopen-manifest" type="button" class="secondary" disabled>Download manifest JSON</button>
           <button id="download-reopen-records" type="button" class="secondary" disabled>Download archived annotations/reports JSON</button>
         </div>
-      </section>
+      </details>
     </section>
 
-    <section class="panel harness-panel">
-      <h2>Mock harness</h2>
-      <div class="row wrap">
-        <label class="inline grow">Approved instruction
+    <section id="mock-plan" class="harness-panel" aria-labelledby="harness-heading">
+      <div class="section-heading">
+        <h2 id="harness-heading">Inspect a mock plan</h2>
+        <span class="badge badge-neutral">No execution</span>
+      </div>
+      <p class="section-intro">A deterministic task-template preview, not model inference or robot control.</p>
+      <div class="review-actions">
+        <label for="harness-instruction">Approved instruction
           <select id="harness-instruction"></select>
         </label>
-        <button id="run-harness" type="button">Submit mock request</button>
+        <button id="run-harness" type="button">Generate mock plan</button>
       </div>
       <div id="harness-identity-note" class="hint"></div>
       <div id="harness-status" class="hint">Mock mode only. No robot controls or execution are exposed.</div>
       <div id="harness-result" class="summary"></div>
     </section>
   </main>
+  <footer class="page-footer">
+    <span>ReBot · Georgia Tech VIP Autobots</span>
+    <span>Local review. Source recordings remain unchanged.</span>
+  </footer>
+  </div>
 
   <div id="nav-dialog" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="nav-title">
-    <div class="modal-card">
+    <div class="modal-surface">
       <h2 id="nav-title">Unsaved changes</h2>
       <p>Save drafts before leaving this episode, or discard them. Active audio capture will be stopped.</p>
       <div class="row">
