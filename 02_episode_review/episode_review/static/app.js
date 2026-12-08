@@ -2021,7 +2021,7 @@
       .map((item) => item.trim())
       .filter(Boolean);
     const payload = {
-      category: "task_error",
+      category: "task",
       code: $("error-code").value,
       interval,
       point_s: point,

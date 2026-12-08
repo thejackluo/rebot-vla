@@ -21,27 +21,49 @@ new Function("state", "renderLabelState", "renderDirtyUi",
 assert(state.label.dirty);
 assert.equal(dirtyUpdates, 1);
 
-const validation = extract("  async function runValidation()", "  // ---------------------------------------------------------------- export");
-const configs = [];
+const validation = extract("  async function runValidation()", "  // ---------------------------------------------------------------- faults");
+const posts = [];
+const gets = [];
 const api = {
-  post: async (_path, body) => {
-    configs.push(body.config);
-    return { run_id: body.config.run_id };
+  post: async (path, body) => {
+    posts.push({ path, body });
+    return {
+      run_id: `validation-${posts.length}`,
+      integrity_status: "pass",
+      outcome: "unknown",
+      training_eligibility: "undecided",
+      checks: [],
+    };
   },
-  get: async () => [],
+  get: async (path) => {
+    gets.push(path);
+    return [];
+  },
 };
 let counter = 0;
-const elements = { "validation-config": { value: "" }, "validation-status": {} };
-const run = new Function("state", "$", "API", "requireEpisode", "nowId",
+const elements = { "validation-config": { value: "" }, "validation-status": {} };const validationState = {
+  label: {},
+  loadGeneration: 1,
+  episodeKey: "ep-test",
+  validation: null,
+  selectedFinding: null,
+  findingDirty: false,
+  records: [],
+};
+const run = new Function("state", "$", "API", "requireEpisode",
   "episodePathFor", "renderValidation", "setMessage",
   `${validation}; return runValidation;`)(
-    state, (id) => elements[id], api, () => true,
-    () => `validation-${++counter}`, () => "/validate", () => {}, () => {},
+    validationState, (id) => elements[id], api, () => true,
+    () => "/validate", () => {}, () => {},
   );
 (async () => {
   await run();
   await run();
-  assert.equal(configs.length, 2);
-  assert.notEqual(configs[0].run_id, configs[1].run_id);
+  assert.equal(posts.length, 2, "Repeated validation must post twice");
+  assert(posts.every((entry) => entry.path === "/validate"));
+  assert(posts.every((entry) => entry.body && typeof entry.body === "object"
+    && Object.prototype.hasOwnProperty.call(entry.body, "config")),
+  "Validation posts must carry a config key (null or object)");
+  assert.equal(gets.length, 2);
   console.log("Browser dirty-state, task-category, and repeated-validation regressions passed.");
 })().catch((error) => { console.error(error); process.exitCode = 1; });
