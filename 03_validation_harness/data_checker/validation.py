@@ -759,6 +759,17 @@ def _check_schema(bundle: dict, views: list[dict], required: bool) -> dict:
             )
             metrics["invalid_shape_findings"] += 1
 
+        if "nominal_rate_hz" in raw and raw.get("nominal_rate_hz") is not None:
+            if _positive_or_none(raw.get("nominal_rate_hz")) is None:
+                findings.append(
+                    _finding(
+                        "schema.invalid_shape",
+                        "stream nominal_rate_hz must be a positive finite number or null",
+                        stream=stream_id,
+                    )
+                )
+                metrics["invalid_shape_findings"] += 1
+
         expected_dim: int | None = None
         if isinstance(names, list):
             expected_dim = len(names)
@@ -1077,6 +1088,13 @@ def _timing_timestamps(
     return timestamps, blocked
 
 
+def _stream_nominal_rate(view: dict) -> float | None:
+    raw = view.get("raw")
+    if not isinstance(raw, dict):
+        return None
+    return _positive_or_none(raw.get("nominal_rate_hz"))
+
+
 def _check_timing(
     bundle: dict,
     views: list[dict],
@@ -1085,26 +1103,30 @@ def _check_timing(
     config: dict,
 ) -> dict:
     gap_factor = config["gap_factor"]
-    declared_fps = _positive_or_none(bundle.get("fps")) if isinstance(bundle, dict) else None
     declared_duration = _positive_or_none(bundle.get("duration_s")) if isinstance(bundle, dict) else None
-    expected_from_fps = 1.0 / declared_fps if declared_fps else None
 
     findings: list[dict] = []
     metrics: dict = {
         "streams_evaluated": 0,
         "streams_blocked_invalid_timestamp": 0,
         "streams_insufficient_samples": 0,
+        "streams_with_known_rate": 0,
+        "streams_with_unknown_rate": 0,
+        "streams_missing_nominal_rate": [],
         "samples_timed": 0,
         "non_monotonic_pairs": 0,
+        "clock_reset_pairs": 0,
         "timestamp_gaps": 0,
         "frame_index_gaps": 0,
         "frame_index_pairs_checked": 0,
         "max_gap_s": None,
-        "expected_interval_s": expected_from_fps,
-        "gap_threshold_s": gap_factor * expected_from_fps if expected_from_fps else None,
+        "rate_metrics_available": False,
+        "expected_interval_s": None,
+        "gap_threshold_s": None,
         "declared_duration_s": declared_duration,
         "observed_span_s": None,
         "observed_span_minus_declared_s": None,
+        "per_stream": {},
     }
 
     if not views or not any(view["samples"] for view in views):
@@ -1122,7 +1144,6 @@ def _check_timing(
     blocked_streams: list[str] = []
     insufficient_streams: list[str] = []
     timed_streams: list[dict] = []
-    all_positive_diffs: list[float] = []
     max_gap: float | None = None
     observed_spans: list[float] = []
 
@@ -1139,11 +1160,19 @@ def _check_timing(
         if len(timestamps) < 2:
             insufficient_streams.append(stream_id)
             continue
-        timed_streams.append({"view": view, "timestamps": timestamps})
-        for prev, curr in zip(timestamps, timestamps[1:]):
-            diff = curr - prev
-            if diff > 0.0:
-                all_positive_diffs.append(diff)
+        nominal_rate = _stream_nominal_rate(view)
+        expected_interval = 1.0 / nominal_rate if nominal_rate else None
+        timed_streams.append(
+            {
+                "view": view,
+                "timestamps": timestamps,
+                "nominal_rate_hz": nominal_rate,
+                "expected_interval_s": expected_interval,
+                "gap_threshold_s": gap_factor * expected_interval
+                if expected_interval is not None
+                else None,
+            }
+        )
         span = max(timestamps) - min(timestamps)
         if span > 0.0:
             observed_spans.append(span)
@@ -1176,23 +1205,46 @@ def _check_timing(
             else [],
         )
 
-    if expected_from_fps is None and all_positive_diffs:
-        ordered = sorted(all_positive_diffs)
-        middle = len(ordered) // 2
-        if len(ordered) % 2:
-            expected = ordered[middle]
-        else:
-            expected = (ordered[middle - 1] + ordered[middle]) / 2.0
-        metrics["expected_interval_s"] = expected
-        metrics["gap_threshold_s"] = gap_factor * expected
+    unknown_rate_streams = [
+        timed["view"]["stream_id"]
+        for timed in timed_streams
+        if timed["expected_interval_s"] is None
+    ]
+    metrics["streams_missing_nominal_rate"] = list(unknown_rate_streams)
+    metrics["streams_with_unknown_rate"] = len(unknown_rate_streams)
+    metrics["streams_with_known_rate"] = len(timed_streams) - len(unknown_rate_streams)
+    metrics["rate_metrics_available"] = not unknown_rate_streams
+
+    intervals = [timed["expected_interval_s"] for timed in timed_streams]
+    if intervals and all(interval is not None for interval in intervals):
+        first = intervals[0]
+        if all(abs(interval - first) <= 1e-12 * max(1.0, abs(first)) for interval in intervals):
+            metrics["expected_interval_s"] = first
+            metrics["gap_threshold_s"] = gap_factor * first
 
     for timed in timed_streams:
         view = timed["view"]
         stream_id = view["stream_id"]
         timestamps = timed["timestamps"]
         samples = view["samples"]
+        expected_interval = timed["expected_interval_s"]
+        gap_threshold = timed["gap_threshold_s"]
         metrics["streams_evaluated"] += 1
         metrics["samples_timed"] += len(timestamps)
+        stream_metrics: dict = {
+            "nominal_rate_hz": timed["nominal_rate_hz"],
+            "expected_interval_s": expected_interval,
+            "gap_threshold_s": gap_threshold,
+            "rate_metrics_available": expected_interval is not None,
+            "samples_timed": len(timestamps),
+            "timestamp_gaps": 0,
+            "max_gap_s": None,
+            "non_monotonic_pairs": 0,
+            "clock_reset_pairs": 0,
+            "frame_index_gaps": 0,
+            "frame_index_pairs_checked": 0,
+        }
+        metrics["per_stream"][stream_id] = stream_metrics
 
         for index in range(1, len(timestamps)):
             prev_t = timestamps[index - 1]
@@ -1203,11 +1255,19 @@ def _check_timing(
 
             if diff <= 0.0:
                 metrics["non_monotonic_pairs"] += 1
-                kind = "repeats" if diff == 0.0 else "moves backward"
+                stream_metrics["non_monotonic_pairs"] += 1
+                if diff == 0.0:
+                    kind = "repeats"
+                    detail = ""
+                else:
+                    kind = "moves backward"
+                    detail = "; possible clock reset"
+                    metrics["clock_reset_pairs"] += 1
+                    stream_metrics["clock_reset_pairs"] += 1
                 findings.append(
                     _finding(
                         "timing.non_monotonic",
-                        f"timestamp {kind} in original sample order (delta {diff:.6g} s)",
+                        f"timestamp {kind} in original sample order (delta {diff:.6g} s{detail})",
                         stream=stream_id,
                         sample_ids=[prev_sample["sample_id"], curr_sample["sample_id"]],
                         measured=diff,
@@ -1218,18 +1278,20 @@ def _check_timing(
             else:
                 if max_gap is None or diff > max_gap:
                     max_gap = diff
-                threshold = metrics.get("gap_threshold_s")
-                if threshold is not None and diff > threshold:
+                if stream_metrics["max_gap_s"] is None or diff > stream_metrics["max_gap_s"]:
+                    stream_metrics["max_gap_s"] = diff
+                if gap_threshold is not None and diff > gap_threshold:
                     metrics["timestamp_gaps"] += 1
+                    stream_metrics["timestamp_gaps"] += 1
                     findings.append(
                         _finding(
                             "timing.timestamp_gap",
-                            f"observed timestamp gap {diff:.6g} s exceeds {threshold:.6g} s",
+                            f"observed timestamp gap {diff:.6g} s exceeds {gap_threshold:.6g} s",
                             stream=stream_id,
                             sample_ids=[prev_sample["sample_id"], curr_sample["sample_id"]],
                             interval={"start_s": prev_t, "end_s": curr_t},
                             measured=diff,
-                            threshold=threshold,
+                            threshold=gap_threshold,
                             unit="s",
                         )
                     )
@@ -1238,8 +1300,10 @@ def _check_timing(
             curr_index = _coerce_int(curr_sample["frame_index"])
             if prev_index is not None and curr_index is not None:
                 metrics["frame_index_pairs_checked"] += 1
+                stream_metrics["frame_index_pairs_checked"] += 1
                 if curr_index != prev_index + 1:
                     metrics["frame_index_gaps"] += 1
+                    stream_metrics["frame_index_gaps"] += 1
                     findings.append(
                         _finding(
                             "timing.frame_index_gap",
@@ -1270,13 +1334,18 @@ def _check_timing(
         reasons.append(f"{len(findings)} timing finding(s)")
     else:
         reasons.append("timestamps and frame indices are consistent in original sample order")
+    if unknown_rate_streams:
+        reasons.append(
+            "rate-based gap checks unavailable without nominal_rate_hz: "
+            + ", ".join(unknown_rate_streams)
+        )
     if blocked_streams:
         reasons.append(
             "not evaluated for invalid or missing timestamps: " + ", ".join(blocked_streams)
         )
     if insufficient_streams:
         reasons.append("insufficient timestamp samples: " + ", ".join(insufficient_streams))
-    return _entry("timing", required, "evaluated", severity, "; ".join(reasons), metrics, findings)
+    return _entry("timing", required, "evaluated", severity, reasons and "; ".join(reasons) or None, metrics, findings)
 
 
 # ---------------------------------------------------------------------------
