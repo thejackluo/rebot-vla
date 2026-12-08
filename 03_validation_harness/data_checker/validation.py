@@ -73,7 +73,12 @@ def _coerce_float(value: Any) -> float | None:
     if isinstance(value, str):
         return None
     if isinstance(value, (int, float)):
-        return float(value)
+        try:
+            return float(value)
+        except (OverflowError, ValueError):
+            # A direct-call integer can exceed the IEEE-754 range. It is an
+            # invalid/unrepresentable source token, not a checker crash.
+            return None
     item = getattr(value, "item", None)
     if callable(item):
         try:
@@ -110,13 +115,50 @@ def _coerce_int(value: Any) -> int | None:
     return int(number)
 
 
+_SAFE_INT_BOUND = 2**63
+
+
+def _is_safe_int(value: int) -> bool:
+    """Return True for integers whose decimal text cannot trip Python's limit."""
+
+    return -_SAFE_INT_BOUND <= value < _SAFE_INT_BOUND
+
+
+def _safe_text(value: Any) -> str:
+    """Stringify arbitrary direct-call tokens without raising.
+
+    Python 3.11+ refuses decimal conversion of extreme integers. Diagnostic
+    text and sample IDs must remain deterministic without letting that refusal
+    escape the public boundary.
+    """
+
+    if isinstance(value, str):
+        return value
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, int):
+        if _is_safe_int(value):
+            return str(value)
+        try:
+            return "int:" + hex(value)
+        except Exception:
+            return "int:<unprintable>"
+    if value is None:
+        return "null"
+    try:
+        return str(value)
+    except Exception:
+        return f"<{type(value).__name__}>"
+
+
 def _json_number(value: Any) -> int | float | None:
     """Keep integer counts as integers and clamp all non-finite values to null."""
 
     if value is None or isinstance(value, bool):
         return None
     if isinstance(value, int):
-        return value
+        # Keep the report serializable even for an absurd direct-call token.
+        return value if _is_safe_int(value) else None
     number = _coerce_float(value)
     if number is None or not math.isfinite(number):
         return None
@@ -133,7 +175,7 @@ def _raw_token(value: Any) -> str:
         return value
     if value is None:
         return "null"
-    return str(value)
+    return _safe_text(value)
 
 
 def _finding(
@@ -152,7 +194,7 @@ def _finding(
         if isinstance(sample_id, str):
             ids.append(sample_id)
         elif sample_id is not None:
-            ids.append(str(sample_id))
+            ids.append(_safe_text(sample_id))
     return {
         "code": code,
         "message": message,
@@ -189,9 +231,13 @@ def _scrub_nonfinite(value: Any) -> Any:
     """Return a JSON-finite copy of an output structure."""
 
     if isinstance(value, dict):
-        return {str(key): _scrub_nonfinite(item) for key, item in value.items()}
+        return {_safe_text(key): _scrub_nonfinite(item) for key, item in value.items()}
     if isinstance(value, (list, tuple)):
         return [_scrub_nonfinite(item) for item in value]
+    if isinstance(value, bool) or value is None or isinstance(value, str):
+        return value
+    if isinstance(value, int):
+        return value if _is_safe_int(value) else None
     if isinstance(value, float) and not math.isfinite(value):
         return None
     return value
@@ -208,10 +254,22 @@ def _normalize_config(config: dict | None) -> dict:
 
     required_raw = config.get("required_checks", DEFAULT_REQUIRED_CHECKS)
     required: list[str] = []
-    if isinstance(required_raw, (list, tuple, set)):
-        for check_id in required_raw:
-            if isinstance(check_id, str) and check_id in CHECK_IDS and check_id not in required:
-                required.append(check_id)
+    unknown: list[str] = []
+    if isinstance(required_raw, (list, tuple, set, frozenset)):
+        # A set has no stable cross-process iteration order; sorting keeps the
+        # resulting coverage order and run ID deterministic.
+        if isinstance(required_raw, (set, frozenset)):
+            candidates: list[Any] = sorted(required_raw, key=_safe_text)
+        else:
+            candidates = list(required_raw)
+        for check_id in candidates:
+            if not isinstance(check_id, str) or not check_id:
+                continue
+            if check_id in CHECK_IDS:
+                if check_id not in required:
+                    required.append(check_id)
+            elif check_id not in unknown:
+                unknown.append(check_id)
     else:
         required = list(DEFAULT_REQUIRED_CHECKS)
 
@@ -223,6 +281,10 @@ def _normalize_config(config: dict | None) -> dict:
         "required_checks": required,
         "gap_factor": gap_factor,
     }
+    if unknown:
+        # Keep the typo/unsupported request in the canonical config so it
+        # cannot silently weaken coverage while sharing another config's ID.
+        normalized["unknown_required_checks"] = unknown
     run_id = config.get("run_id")
     if isinstance(run_id, str) and run_id.strip():
         normalized["run_id"] = run_id.strip()
@@ -239,15 +301,22 @@ def _canonical(value: Any) -> Any:
 
     if isinstance(value, dict):
         return {
-            str(key): _canonical(item)
-            for key, item in sorted(value.items(), key=lambda pair: str(pair[0]))
+            _safe_text(key): _canonical(item)
+            for key, item in sorted(value.items(), key=lambda pair: _safe_text(pair[0]))
         }
     if isinstance(value, (list, tuple)):
         return [_canonical(item) for item in value]
+    if isinstance(value, (set, frozenset)):
+        return [_canonical(item) for item in sorted(value, key=_safe_text)]
     if isinstance(value, bool):
         return value
     if isinstance(value, int):
-        return value
+        if _is_safe_int(value):
+            return value
+        # ``json.dumps`` cannot stringify multi-thousand-digit integers under
+        # Python's decimal conversion limit; hexadecimal is deterministic and
+        # preserves the exact value.
+        return {"__huge_int_hex__": hex(value)}
     if isinstance(value, float):
         if math.isnan(value):
             return "__nonfinite__:NaN"
@@ -292,7 +361,7 @@ def _sample_id(stream_id: str, sample: dict, index: int) -> str:
     if isinstance(raw, str) and raw:
         return raw
     if raw is not None:
-        return str(raw)
+        return _safe_text(raw)
     return f"{stream_id}[{index}]"
 
 
@@ -304,12 +373,15 @@ def _stream_views(bundle: dict) -> list[dict]:
         return []
 
     known = [key for key in ("state", "action", "leader") if key in streams]
-    extras = sorted(str(key) for key in streams if key not in ("state", "action", "leader"))
+    extras = sorted(
+        (key for key in streams if key not in ("state", "action", "leader")),
+        key=_safe_text,
+    )
     views: list[dict] = []
 
     for key in known + extras:
         raw = streams.get(key)
-        stream_key = str(key)
+        stream_key = key if isinstance(key, str) else _safe_text(key)
         if not isinstance(raw, dict):
             views.append(
                 {
@@ -396,10 +468,12 @@ def _check_schema(bundle: dict, views: list[dict], required: bool) -> dict:
         "streams_with_samples": 0,
         "samples_total": 0,
         "empty_streams": 0,
+        "duplicate_sample_ids": 0,
         "invalid_shape_findings": 0,
         "missing_field_findings": 0,
         "cameras_total": 0,
         "quality_events_total": 0,
+        "malformed_quality_events": 0,
     }
 
     if not isinstance(bundle, dict):
@@ -426,6 +500,14 @@ def _check_schema(bundle: dict, views: list[dict], required: bool) -> dict:
                     f"unsupported schema_version '{version}'; expected '{BUNDLE_SCHEMA_VERSION}'",
                 )
             )
+
+    if "episode_key" in bundle:
+        episode_key_value = bundle.get("episode_key")
+        if not isinstance(episode_key_value, str) or not episode_key_value:
+            findings.append(
+                _finding("schema.invalid_shape", "episode_key must be a non-empty string")
+            )
+            metrics["invalid_shape_findings"] += 1
 
     if "outcome" in bundle and bundle.get("outcome") not in _OUTCOME_VALUES:
         findings.append(
@@ -465,7 +547,54 @@ def _check_schema(bundle: dict, views: list[dict], required: bool) -> dict:
         findings.append(_finding("schema.invalid_shape", "quality_events must be a list"))
         metrics["invalid_shape_findings"] += 1
     if isinstance(bundle.get("quality_events"), list):
-        metrics["quality_events_total"] = len(bundle["quality_events"])
+        events = bundle["quality_events"]
+        metrics["quality_events_total"] = len(events)
+        for index, event in enumerate(events):
+            if not isinstance(event, dict):
+                findings.append(
+                    _finding(
+                        "schema.invalid_shape",
+                        f"quality event {index} must be an object",
+                    )
+                )
+                metrics["invalid_shape_findings"] += 1
+                metrics["malformed_quality_events"] += 1
+                continue
+
+            malformed = False
+            for key in ("stream", "sample_id", "field", "kind", "raw_value"):
+                if key not in event:
+                    findings.append(
+                        _finding(
+                            "schema.missing_field",
+                            f"quality event {index} is missing required field '{key}'",
+                        )
+                    )
+                    metrics["missing_field_findings"] += 1
+                    malformed = True
+            for key in ("stream", "sample_id", "field", "kind"):
+                if key in event and (
+                    not isinstance(event.get(key), str) or not event.get(key)
+                ):
+                    findings.append(
+                        _finding(
+                            "schema.invalid_shape",
+                            f"quality event {index} field '{key}' must be a non-empty string",
+                        )
+                    )
+                    metrics["invalid_shape_findings"] += 1
+                    malformed = True
+            if "raw_value" in event and isinstance(event.get("raw_value"), (dict, list, tuple, set)):
+                findings.append(
+                    _finding(
+                        "schema.invalid_shape",
+                        f"quality event {index} raw_value must be a scalar token",
+                    )
+                )
+                metrics["invalid_shape_findings"] += 1
+                malformed = True
+            if malformed:
+                metrics["malformed_quality_events"] += 1
 
     streams = bundle.get("streams")
     if "streams" in bundle and not isinstance(streams, dict):
@@ -486,6 +615,88 @@ def _check_schema(bundle: dict, views: list[dict], required: bool) -> dict:
                     _finding(
                         "schema.invalid_shape",
                         f"camera entry {index} must be an object",
+                    )
+                )
+                metrics["invalid_shape_findings"] += 1
+                continue
+
+            for key in ("camera_id", "media_id"):
+                if key in camera and (
+                    not isinstance(camera.get(key), str) or not camera.get(key)
+                ):
+                    findings.append(
+                        _finding(
+                            "schema.invalid_shape",
+                            f"camera entry {index} field '{key}' must be a non-empty string",
+                            stream=_safe_text(camera.get("camera_id", f"camera-{index}")),
+                        )
+                    )
+                    metrics["invalid_shape_findings"] += 1
+
+            if "availability" in camera and camera.get("availability") not in (
+                "available",
+                "missing",
+                "unknown",
+            ):
+                findings.append(
+                    _finding(
+                        "schema.invalid_shape",
+                        f"camera entry {index} availability must be available, missing, or unknown",
+                    )
+                )
+                metrics["invalid_shape_findings"] += 1
+            if "mapping" in camera and camera.get("mapping") not in (
+                "verified",
+                "metadata_only",
+                "unknown",
+            ):
+                findings.append(
+                    _finding(
+                        "schema.invalid_shape",
+                        f"camera entry {index} mapping must be verified, metadata_only, or unknown",
+                    )
+                )
+                metrics["invalid_shape_findings"] += 1
+
+            for key in ("segment_start_s", "segment_end_s"):
+                if key in camera and camera.get(key) is not None:
+                    number = _finite_or_none(camera.get(key))
+                    if number is None or number < 0.0:
+                        findings.append(
+                            _finding(
+                                "schema.invalid_shape",
+                                f"camera entry {index} field '{key}' must be a non-negative finite number",
+                            )
+                        )
+                        metrics["invalid_shape_findings"] += 1
+
+            for key in ("width", "height"):
+                if key in camera and camera.get(key) is not None:
+                    number = _coerce_int(camera.get(key))
+                    if number is None or number <= 0:
+                        findings.append(
+                            _finding(
+                                "schema.invalid_shape",
+                                f"camera entry {index} field '{key}' must be a positive integer",
+                            )
+                        )
+                        metrics["invalid_shape_findings"] += 1
+
+            if "fps" in camera and camera.get("fps") is not None:
+                if _positive_or_none(camera.get("fps")) is None:
+                    findings.append(
+                        _finding(
+                            "schema.invalid_shape",
+                            f"camera entry {index} fps must be a positive finite number",
+                        )
+                    )
+                    metrics["invalid_shape_findings"] += 1
+
+            if "has_audio" in camera and not isinstance(camera.get("has_audio"), bool):
+                findings.append(
+                    _finding(
+                        "schema.invalid_shape",
+                        f"camera entry {index} has_audio must be a boolean",
                     )
                 )
                 metrics["invalid_shape_findings"] += 1
@@ -571,6 +782,7 @@ def _check_schema(bundle: dict, views: list[dict], required: bool) -> dict:
                     break
 
         reported_shape_samples: set[str] = set()
+        seen_sample_ids: set[str] = set()
         for sample in view["samples"]:
             sample_id = sample["sample_id"]
             raw_sample = sample["raw"]
@@ -585,6 +797,20 @@ def _check_schema(bundle: dict, views: list[dict], required: bool) -> dict:
                 )
                 metrics["invalid_shape_findings"] += 1
                 continue
+
+            if sample_id in seen_sample_ids:
+                findings.append(
+                    _finding(
+                        "schema.invalid_shape",
+                        "duplicate sample_id within the stream",
+                        stream=stream_id,
+                        sample_ids=[sample_id],
+                    )
+                )
+                metrics["invalid_shape_findings"] += 1
+                metrics["duplicate_sample_ids"] += 1
+            else:
+                seen_sample_ids.add(sample_id)
 
             missing_keys = [key for key in REQUIRED_SAMPLE_KEYS if key not in raw_sample]
             if missing_keys:
@@ -1011,7 +1237,7 @@ def _check_timing(
                     findings.append(
                         _finding(
                             "timing.frame_index_gap",
-                            f"frame_index jumps from {prev_index} to {curr_index}",
+                            f"frame_index jumps from {_safe_text(prev_index)} to {_safe_text(curr_index)}",
                             stream=stream_id,
                             sample_ids=[prev_sample["sample_id"], curr_sample["sample_id"]],
                             interval={"start_s": prev_t, "end_s": curr_t},
@@ -1118,7 +1344,7 @@ def _check_media(bundle: dict, required: bool) -> dict:
             # Schema owns this structural defect.
             continue
         camera_id = camera.get("camera_id") or camera.get("media_id") or f"camera-{index}"
-        camera_id = str(camera_id)
+        camera_id = _safe_text(camera_id)
         availability = camera.get("availability")
         mapping = camera.get("mapping")
         if mapping == "verified":
@@ -1230,6 +1456,8 @@ def validate_episode(bundle: dict, config: dict | None = None) -> dict:
     config:
         Optional dictionary. Supported keys are ``run_id``, ``required_checks``
         (subset of the seven check IDs), and ``gap_factor`` (default ``1.5``).
+        Unknown required IDs are reported in ``errors`` and make coverage
+        incomplete rather than being silently ignored.
 
     Returns
     -------
@@ -1241,12 +1469,24 @@ def validate_episode(bundle: dict, config: dict | None = None) -> dict:
 
     normalized = _normalize_config(config)
     required_ids = set(normalized["required_checks"])
+    unknown_required = list(normalized.get("unknown_required_checks", []))
     run_id = normalized.get("run_id") or _derive_run_id(bundle, normalized)
 
     views = _stream_views(bundle)
     quality = _quality_index(bundle)
     checks: list[dict] = []
     errors: list[dict] = []
+    for check_id in unknown_required:
+        errors.append(
+            {
+                "check_id": check_id,
+                "code": "config.unknown_required_check",
+                "message": (
+                    f"required check '{check_id}' is not one of: {', '.join(CHECK_IDS)}"
+                ),
+                "error_type": "ConfigurationError",
+            }
+        )
 
     check_functions = (
         ("schema", lambda required: _check_schema(bundle, views, required)),
@@ -1284,12 +1524,13 @@ def validate_episode(bundle: dict, config: dict | None = None) -> dict:
         try:
             entry = check_function(required)
         except Exception as exc:  # a failed check is an error, never a pass
+            message = _safe_text(exc)
             entry = _entry(
                 check_id,
                 required,
                 "error",
                 None,
-                f"check execution failed: {type(exc).__name__}: {exc}",
+                f"check execution failed: {type(exc).__name__}: {message}",
                 {},
                 [],
             )
@@ -1297,7 +1538,7 @@ def validate_episode(bundle: dict, config: dict | None = None) -> dict:
                 {
                     "check_id": check_id,
                     "code": "check.execution_error",
-                    "message": str(exc),
+                    "message": message,
                     "error_type": type(exc).__name__,
                 }
             )
@@ -1308,17 +1549,23 @@ def validate_episode(bundle: dict, config: dict | None = None) -> dict:
         integrity_status = "fail"
     elif any(check["severity"] == "warn" for check in evaluated):
         integrity_status = "warn"
-    elif any(check["required"] and check["state"] in ("skipped", "error") for check in checks):
+    elif unknown_required or any(
+        check["required"] and check["state"] in ("skipped", "error") for check in checks
+    ):
+        # A requested-but-unknown check is unavailable coverage, exactly like a
+        # required check that could not be evaluated.
         integrity_status = "incomplete"
     else:
         integrity_status = "pass"
 
     coverage = {
         "required_checks": list(normalized["required_checks"]),
+        "unknown_required_checks": unknown_required,
         "evaluated": [check["check_id"] for check in checks if check["state"] == "evaluated"],
         "skipped": [check["check_id"] for check in checks if check["state"] == "skipped"],
         "error": [check["check_id"] for check in checks if check["state"] == "error"],
-        "complete": all(
+        "complete": not unknown_required
+        and all(
             check["state"] == "evaluated"
             for check in checks
             if check["check_id"] in required_ids
