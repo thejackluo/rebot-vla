@@ -10,7 +10,7 @@ The long-term goal is language-conditioned tabletop manipulation with ReBot. The
 
 This repository is **not a working ReBot VLA policy**. No tested checkpoint or model environment is available, and no team demonstration dataset has been supplied for this workflow.
 
-- **Existing, unvalidated starting point:** [`data_checker/`](data_checker/) contains a teammate-recommended checker and synthetic fixture generator. Their behavior has not been independently verified in this documentation pass.
+- **Existing, unvalidated starting point:** [`03_validation_harness/`](03_validation_harness/) contains a teammate-recommended checker and synthetic fixture generator. Their behavior has not been independently verified in this documentation pass.
 - **Reference material, not our new implementation:** [`reBot-main/`](reBot-main/) is a user-supplied snapshot of the team's arm/control/calibration repository. Its code was inspected, not executed. It is currently untracked in this checkout; its availability in a remote clone must not be assumed.
 - **Scaffolded/specification only:** data pipeline, episode review workbench (including manual text/audio/error review), validation harness, and offline VLA harness.
 - **Existing team research:** [`data-collection-background.md`](data-collection-background.md), authored by Achyut Venkatesh.
@@ -19,10 +19,10 @@ Use the [progress tracker](docs/planning/progress.md) for implementation and evi
 
 ## Four connected components
 
-1. **[`data_pipeline/`](data_pipeline/SPEC.md):** public-data adapters, future collector integration, shared records, persistence, and exports.
-2. **[`episode_review/`](episode_review/SPEC.md):** one workbench combining video/traces, manual text labels, audio recording, and human error review.
-3. **[`data_checker/`](data_checker/SPEC.md):** existing checks plus the proposed isolated-defect validation harness and reports.
-4. **[`vla_harness/`](vla_harness/SPEC.md):** mock/offline policy interfaces and future prompt-to-task-to-controller mapping. No autonomous rollout or hardware execution in the first version.
+1. **[`01_data_pipeline/`](01_data_pipeline/SPEC.md):** public-data adapters, future collector integration, shared records, persistence, and exports.
+2. **[`02_episode_review/`](02_episode_review/SPEC.md):** one workbench combining video/traces, manual text labels, audio recording, and human error review.
+3. **[`03_validation_harness/`](03_validation_harness/SPEC.md):** existing checks plus the proposed isolated-defect validation harness and reports.
+4. **[`04_vla_harness/`](04_vla_harness/SPEC.md):** mock/offline policy interfaces and future prompt-to-task-to-controller mapping. No autonomous rollout or hardware execution in the first version.
 
 Proposed flow: public data now, Janhavi's collector/team `data-collect` exports when available → pipeline → validation → episode/text/audio/error review → approved export → future policy experiments. Exact identity/interface of Janhavi's collector still needs confirmation against the locally inspected source; do not build a duplicate collector. Video-only labels do not supply missing robot actions, and fine-tuning remains conditional on compatibility.
 
@@ -42,7 +42,7 @@ conda activate rebot-vla
 
 **Prefer pip?** `python -m pip install -r requirements.txt` installs the same packages. Use `python -m pip` so `python` and `pip` cannot point at different interpreters.
 
-**What the command does not install:** `data-collect/leader-follower/` is team ROS 2 code for the robot computer (ROS 2 Jazzy + Dynamixel hardware) and is intentionally ignored in this repository. The optional video-sync check also needs `ffprobe` on `PATH` (`winget install Gyan.FFmpeg`, `brew install ffmpeg`, or `sudo apt install ffmpeg`).
+**What the command does not install:** `00_data-collect/leader-follower/` is team ROS 2 code for the robot computer (ROS 2 Jazzy + Dynamixel hardware) and is intentionally ignored in this repository. The optional video-sync check also needs `ffprobe` on `PATH` (`winget install Gyan.FFmpeg`, `brew install ffmpeg`, or `sudo apt install ffmpeg`).
 
 > A smoke run succeeded on one Windows machine with Python 3.13. Installation on other platforms is still unverified, and no application launcher exists yet.
 
@@ -51,8 +51,8 @@ conda activate rebot-vla
 These commands exercise the existing checker and run from the repository root:
 
 ```powershell
-python data_checker/make_fake_dataset.py --out local_data/fake_dataset
-python data_checker/check_episodes.py --root local_data/fake_dataset --urdf local_data/fake_dataset/fake_robot.urdf --labels local_data/fake_dataset/labels.csv --out local_results/fake_smoke
+python 03_validation_harness/make_fake_dataset.py --out local_data/fake_dataset
+python 03_validation_harness/check_episodes.py --root local_data/fake_dataset --urdf local_data/fake_dataset/fake_robot.urdf --labels local_data/fake_dataset/labels.csv --out local_results/fake_smoke
 ```
 
 The measured smoke run reported `12 episodes: 3 pass, 6 warn, 3 fail` and wrote `local_results/fake_smoke/summary.md` plus CSV and PNG reports. Reproduce it rather than copying counts into slides; expected detection counts must be measured, not copied from previous notes or slides.
@@ -78,7 +78,7 @@ The generated data is **synthetic joint signals**, not a physics-based pick-and-
 - [Team repositories and ReBot integration](docs/data/repository-integration.md)
 - [Team scope and handoffs](docs/planning/team-handoffs.md)
 - [Execution plan and progress](docs/planning/progress.md)
-- [Spring 2027 roadmap](docs/planning/roadmap.md)
+- [Implementation stories, tests, and Spring 2027 roadmap](docs/planning/roadmap.md)
 - [Demo, evidence, and presentation checklist](docs/planning/demo-and-evidence.md)
 - [Open design decisions](docs/planning/design-decisions.md)
 

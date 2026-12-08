@@ -7,6 +7,7 @@ These documents define the implementation and handoff; they do not claim the pro
 1. [Architecture](architecture.md): scope, four components, and team boundaries.
 2. [Progress](planning/progress.md): immediate build order, acceptance gates, blockers, and run log.
 3. [Data contract](data/data-contract.md): common episode, finding, annotation, and run records.
+4. [Implementation stories](planning/roadmap.md): code-review findings, R00–R17 priorities/dependencies, acceptance tests, and release gates. Start here before assigning implementation work.
 
 ## Layout
 
@@ -49,10 +50,10 @@ docs/
 
 Implementation areas, each with a local specification:
 
-- [Data pipeline](../data_pipeline/SPEC.md): adapters, record storage, and export; upstream collector handoff.
-- [Episode review workbench](../episode_review/SPEC.md): video/traces, manual text/audio labels, and task-error review together.
-- [Recording validation](../data_checker/SPEC.md): preserve existing checker and extend its validation harness.
-- [VLA/language harness](../vla_harness/SPEC.md): offline/mock testing and future task decomposition.
+- [Data pipeline](../01_data_pipeline/SPEC.md): adapters, record storage, and export; upstream collector handoff.
+- [Episode review workbench](../02_episode_review/SPEC.md): video/traces, manual text/audio labels, and task-error review together.
+- [Recording validation](../03_validation_harness/SPEC.md): preserve existing checker and extend its validation harness.
+- [VLA/language harness](../04_vla_harness/SPEC.md): offline/mock testing and future task decomposition.
 
 The following are detailed feature designs, not additional standalone applications:
 
@@ -68,7 +69,7 @@ See the [ownership index](components/README.md). Local specs define implementati
 ## Planning
 
 - [Execution gates, blockers, and progress log](planning/progress.md)
-- [Spring 2027 roadmap](planning/roadmap.md)
+- [Implementation stories and Spring 2027 roadmap](planning/roadmap.md)
 - [Demo and presentation evidence](planning/demo-and-evidence.md)
 - [Design choices to review with Jack](planning/design-decisions.md)
 - [Team scope and handoffs](planning/team-handoffs.md)

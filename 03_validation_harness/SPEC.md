@@ -24,7 +24,7 @@ Preserve working behavior while adding isolated tests. A previously reported smo
 - [Validation design](../docs/components/validation-harness.md)
 - [Structured findings and review coverage](../docs/data/data-contract.md)
 - [Public source profile](../docs/data/dataset-profile.md)
-- [Pipeline input boundary](../data_pipeline/SPEC.md)
+- [Pipeline input boundary](../01_data_pipeline/SPEC.md)
 
 ## Inputs and outputs
 

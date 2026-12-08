@@ -14,8 +14,8 @@ The first useful backend milestone is a real episode bundle plus a manual annota
 
 ### Current implementation reality
 
-- `data_checker/` has executable prototype tools and synthetic sample files.
-- `data_pipeline/`, `episode_review/`, and `vla_harness/` currently contain specs, not application implementations.
+- `03_validation_harness/` has executable prototype tools and synthetic sample files.
+- `01_data_pipeline/`, `02_episode_review/`, and `04_vla_harness/` currently contain specs, not application implementations.
 - The current dependency files provide the checker environment, not a selected UI/server or a tested model environment.
 - Existing synthetic signals/random videos are not a complete native-dataset compatibility fixture.
 - Janhavi's collector remains an upstream producer. Whether it is the inspected `data-collect` implementation or a distinct collector needs confirmation.
@@ -24,7 +24,7 @@ The first useful backend milestone is a real episode bundle plus a manual annota
 
 ### F01 — Input preflight must precede analysis
 
-[`analyze`](../../data_checker/check_episodes.py#L283-L320) builds a dataset-wide derivative population before completing input validation. [`to_matrix`](../../data_checker/check_episodes.py#L137-L138) assumes stackable vectors. Empty/short/inconsistent input can fail before useful findings are emitted.
+[`analyze`](../../03_validation_harness/check_episodes.py#L283-L320) builds a dataset-wide derivative population before completing input validation. [`to_matrix`](../../03_validation_harness/check_episodes.py#L137-L138) assumes stackable vectors. Empty/short/inconsistent input can fail before useful findings are emitted.
 
 Observed probe: restricting the source to four rows from episode 0 raised `ValueError: need at least one array to concatenate`.
 
@@ -32,7 +32,7 @@ Implementation consequence: R05 introduces structural/finite-value checks before
 
 ### F02 — Invalid commands and clocks can look clean
 
-[`analyze`](../../data_checker/check_episodes.py#L317-L320) checks finite state values, but lacks equivalent command/timestamp validation before later calculations. [`tracking`](../../data_checker/check_episodes.py#L381-L396) silently skips unequal shapes.
+[`analyze`](../../03_validation_harness/check_episodes.py#L317-L320) checks finite state values, but lacks equivalent command/timestamp validation before later calculations. [`tracking`](../../03_validation_harness/check_episodes.py#L381-L396) silently skips unequal shapes.
 
 Observed in-memory probes on episode 0: all-NaN actions, one-value action vectors, and a NaN timestamp each produced `status=pass`, empty issues, and `keep_for_training=True`. These are reproducible defects to turn into tests, not acceptable compatibility behavior.
 
@@ -40,7 +40,7 @@ Implementation consequence: R05/R06 reject or explicitly report invalid supervis
 
 ### F03 — Aggregate pass is not eligibility
 
-[`status`/`keep_for_training`](../../data_checker/check_episodes.py#L415-L418) collapses all checks into one severity and accepts every non-fail episode. Missing limits, missing action streams, and missing video tooling can be invisible.
+[`status`/`keep_for_training`](../../03_validation_harness/check_episodes.py#L415-L418) collapses all checks into one severity and accepts every non-fail episode. Missing limits, missing action streams, and missing video tooling can be invisible.
 
 Observed probe: removing outcome labels left episode 0 as `pass`, `success=unknown`, and `keep_for_training=True`. Unknown outcome need not fail recording integrity, but it cannot approve a successful-demonstration pool.
 
@@ -48,13 +48,13 @@ Implementation consequence: R01/R05/R09 separate integrity, coverage, outcome, r
 
 ### F04 — Raw order and bounded episode access are missing
 
-[`load_dataset`](../../data_checker/check_episodes.py#L101-L134) scans/concatenates all data shards, sorts rows, defaults missing FPS to 30, and derives names from the first state row. It does not resolve task text or expose a safe episode/media access boundary.
+[`load_dataset`](../../03_validation_harness/check_episodes.py#L101-L134) scans/concatenates all data shards, sorts rows, defaults missing FPS to 30, and derives names from the first state row. It does not resolve task text or expose a safe episode/media access boundary.
 
 Implementation consequence: R02 preserves source order/row references before normalization, resolves actual metadata/task mappings, and bounds the loaded population. Missing schema/rate cannot silently become invented truth.
 
 ### F05 — Video checks are not episode playback or sync validation
 
-[`video_issues`](../../data_checker/check_episodes.py#L197-L250) constructs paths directly, uses packet-count output, infers spans from nominal FPS, and compares shared-file totals. The legacy path iterates existing files, so an absent expected file may never generate a finding. Restricting a dataset can also make whole-file totals incomparable to the selected episode rows.
+[`video_issues`](../../03_validation_harness/check_episodes.py#L197-L250) constructs paths directly, uses packet-count output, infers spans from nominal FPS, and compares shared-file totals. The legacy path iterates existing files, so an absent expected file may never generate a finding. Restricting a dataset can also make whole-file totals incomparable to the selected episode rows.
 
 Observed environment: `ffprobe` was not found in the environment used for the smoke run. No decoded camera alignment was validated.
 
@@ -62,7 +62,7 @@ Implementation consequence: R03 handles actual episode media segments and playba
 
 ### F06 — Current motion/tracking results need stronger prerequisites
 
-[`finite_diff`](../../data_checker/check_episodes.py#L265-L268) uses one fixed interval, [`estimate_lag`](../../data_checker/check_episodes.py#L271-L280) chooses a global error-minimizing shift, and [`idle detection`](../../data_checker/check_episodes.py#L398-L408) combines channels under an angular-speed threshold. Dataset-wide thresholds are derived from all supplied episodes.
+[`finite_diff`](../../03_validation_harness/check_episodes.py#L265-L268) uses one fixed interval, [`estimate_lag`](../../03_validation_harness/check_episodes.py#L271-L280) chooses a global error-minimizing shift, and [`idle detection`](../../03_validation_harness/check_episodes.py#L398-L408) combines channels under an angular-speed threshold. Dataset-wide thresholds are derived from all supplied episodes.
 
 The public source mixes five degree-valued arm channels and a normalized gripper. A shared vector length does not establish comparable command/state semantics. Lag correction can obscure raw errors and stationary signals do not establish a lag.
 
@@ -70,9 +70,9 @@ Implementation consequence: do not block the first demo on these checks. R13 add
 
 ### F07 — The team logger is useful but not a ready video dataset
 
-[`data_logger.py`](../../data-collect/leader-follower/data_logger.py#L248-L354) preserves separate leader/target/feedback CSVs and several clocks; [`metadata`](../../data-collect/leader-follower/data_logger.py#L182-L246) records completion/calibration/counts, not task success. Invalid messages are counted but not retained as full rows.
+[`data_logger.py`](../../00_data-collect/leader-follower/data_logger.py#L248-L354) preserves separate leader/target/feedback CSVs and several clocks; [`metadata`](../../00_data-collect/leader-follower/data_logger.py#L182-L246) records completion/calibration/counts, not task success. Invalid messages are counted but not retained as full rows.
 
-[`leader_mapper.py`](../../data-collect/leader-follower/leader_mapper.py#L83-L104) offsets/scales/clamps targets and copies leader timestamps. [`mock_follower.py`](../../data-collect/leader-follower/mock_follower.py#L90-L128) updates feedback separately and continues publishing after command timeout, while ceasing movement toward targets. Freshly received feedback alone does not prove a fresh command.
+[`leader_mapper.py`](../../00_data-collect/leader-follower/leader_mapper.py#L83-L104) offsets/scales/clamps targets and copies leader timestamps. [`mock_follower.py`](../../00_data-collect/leader-follower/mock_follower.py#L90-L128) updates feedback separately and continues publishing after command timeout, while ceasing movement toward targets. Freshly received feedback alone does not prove a fresh command.
 
 Its target/feedback topic names also differ from the inspected `robby` hardware state interface; five mock joints are not a six-joint ReBot profile. No source change or ROS execution was performed.
 
@@ -120,7 +120,7 @@ Dependencies refer to story IDs. Proposed file names identify ownership, not fil
 
 ### R01 — Implement the minimum shared records and validators
 
-- **Owner area / priority:** `data_pipeline/records.py` and record validation; first foundation.
+- **Owner area / priority:** `01_data_pipeline/records.py` and record validation; first foundation.
 - **Depends on:** R00.
 - **Story:** all components exchange the same episode, annotation, and finding records instead of parsing prose.
 - **Implement:** source/episode identity, channel semantics, media segment/time mapping, capability report, annotation/revision, finding, and purpose-specific export reference. Define exact independent states for annotation approval, finding disposition, and error confirmation. Record per-stream provenance for mixed sources.

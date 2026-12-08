@@ -16,7 +16,7 @@ Coordinate policy requirements with Janhavi and task-planning/control interfaces
 - [Policy-run and shared record contract](../docs/data/data-contract.md)
 - [Dataset/language binding](../docs/data/lerobot-interface-contract.md)
 - [Harness design](../docs/components/vla-harness.md)
-- [Pipeline export](../data_pipeline/SPEC.md)
+- [Pipeline export](../01_data_pipeline/SPEC.md)
 
 ## Inputs
 

@@ -8,7 +8,7 @@ Implementation backlog: [R01–R04, R09, R12, and conditional R15](../docs/plann
 
 Own source ingestion, normalized episode records, annotation-workspace persistence, and export. Consolidate dataset adapters and training handoff here rather than building separate ingestion/export applications.
 
-Consumers: `episode_review/`, `data_checker/`, and `vla_harness/`. Native datasets and raw team recordings remain read-only.
+Consumers: `02_episode_review/`, `03_validation_harness/`, and `04_vla_harness/`. Native datasets and raw team recordings remain read-only.
 
 ## Contract sources
 

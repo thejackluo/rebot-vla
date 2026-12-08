@@ -2,7 +2,7 @@
 
 Status: specified; no reviewer implementation or launcher exists yet.
 
-Implementation owner: [`episode_review/SPEC.md`](../../episode_review/SPEC.md), consolidating this feature with manual text/audio labels and task-error review.
+Implementation owner: [`02_episode_review/SPEC.md`](../../02_episode_review/SPEC.md), consolidating this feature with manual text/audio labels and task-error review.
 
 ## Purpose
 

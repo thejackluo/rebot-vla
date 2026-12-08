@@ -49,11 +49,11 @@ Record missing fields explicitly. Do not call a mapped target an applied hardwar
 
 The local `data-collect` source was inspected at commit `67f3c32550a7013e3f972ed47ae6d189218c9cfd`; it was not run:
 
-- [`data_logger.py`](../../data-collect/leader-follower/data_logger.py) writes `leader.csv`, `target.csv`, and `feedback.csv` for streams actually received, plus `metadata.json` and available configuration copies.
+- [`data_logger.py`](../../00_data-collect/leader-follower/data_logger.py) writes `leader.csv`, `target.csv`, and `feedback.csv` for streams actually received, plus `metadata.json` and available configuration copies.
 - CSV headers preserve message index, `source_stamp_ns`, ROS/epoch/monotonic receive times, elapsed seconds, and ordered joint columns.
 - Metadata records source/invalid message counts and calibration confirmation.
-- [`leader_mapper.py`](../../data-collect/leader-follower/leader_mapper.py) scales/offsets/clamps leader positions and copies the incoming stamp into mapped targets.
-- [`joint_mapping.json`](../../data-collect/leader-follower/joint_mapping.json) currently maps five leader channels to five mock follower joints.
+- [`leader_mapper.py`](../../00_data-collect/leader-follower/leader_mapper.py) scales/offsets/clamps leader positions and copies the incoming stamp into mapped targets.
+- [`joint_mapping.json`](../../00_data-collect/leader-follower/joint_mapping.json) currently maps five leader channels to five mock follower joints.
 
 The inspected logger does not record cameras, task instructions, gripper streams, or task-success labels. Its `status = completed` is recording shutdown status, not successful manipulation. Raw invalid messages are counted but not preserved as full records.
 
@@ -61,7 +61,7 @@ The mapper's copied source stamp does not prove command application time or sync
 
 This is useful raw input, not already a standardized LeRobot demonstration. The five mock joints do not directly match the six-joint ReBot arm profile plus separate gripper. Mapping, camera capture, task labels, and timing must be resolved before claiming a hardware training export.
 
-Jack also confirms Janhavi has an existing collector. Its exact identity relative to this inspected checkout remains unresolved. Reuse its output through the [pipeline adapter](../../data_pipeline/SPEC.md); do not replace it with a new recorder or assume it shares this CSV schema without inspecting a sample.
+Jack also confirms Janhavi has an existing collector. Its exact identity relative to this inspected checkout remains unresolved. Reuse its output through the [pipeline adapter](../../01_data_pipeline/SPEC.md); do not replace it with a new recorder or assume it shares this CSV schema without inspecting a sample.
 
 ## Adapter → native features
 

@@ -66,10 +66,10 @@ The first delivery may define/test a task-plan record with fixtures but does not
 
 Four component folders now carry local specifications:
 
-- [`data_pipeline/`](../data_pipeline/SPEC.md): source adapters, shared record/workspace storage, and export.
-- [`episode_review/`](../episode_review/SPEC.md): one workbench for video/traces, manual text/audio labels, and task-error review.
-- [`data_checker/`](../data_checker/SPEC.md): existing prototype plus proposed isolated validation harness.
-- [`vla_harness/`](../vla_harness/SPEC.md): offline/mock interfaces and future grounded task decomposition.
+- [`01_data_pipeline/`](../01_data_pipeline/SPEC.md): source adapters, shared record/workspace storage, and export.
+- [`02_episode_review/`](../02_episode_review/SPEC.md): one workbench for video/traces, manual text/audio labels, and task-error review.
+- [`03_validation_harness/`](../03_validation_harness/SPEC.md): existing prototype plus proposed isolated validation harness.
+- [`04_vla_harness/`](../04_vla_harness/SPEC.md): offline/mock interfaces and future grounded task decomposition.
 
 Audio/error review are consolidated into the workbench; export is consolidated into the pipeline. No separate recorder, audio app, error-review app, or training stack is needed. The new folders contain specs, not executable modules; keep the supplied arm/collector code unchanged.
 
@@ -78,6 +78,8 @@ Proposed deployment: a local browser interface for review/recording and a small 
 Keep dataset adapters, validation, annotation storage, and exports usable independently of UI state. The browser renders records and captures user actions; it must not modify raw files or directly control the robot. A single shared record layer prevents separate components from inventing incompatible IDs/time conventions.
 
 Choose and document the implementation framework with Jack, check current dependency documentation, and pin a tested environment before building. Do not require the robot's software stack to open a recorded episode. See [open design decisions](planning/design-decisions.md).
+
+Implementation order is now defined by the [source-reviewed story roadmap](planning/roadmap.md): characterize current behavior, freeze narrow records, open one real episode, persist labels, and connect basic checks/UI/export before optional audio/model extensions. No broad checker refactor or ROS integration is required to establish that first vertical slice.
 
 ## Shared invariants
 

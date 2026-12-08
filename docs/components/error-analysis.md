@@ -2,7 +2,7 @@
 
 Status: specified; no automated task-failure recognizer or model evaluation has been implemented.
 
-Implementation ownership: human review in [`episode_review/`](../../episode_review/SPEC.md), findings in [`data_checker/`](../../data_checker/SPEC.md), persistence/export in [`data_pipeline/`](../../data_pipeline/SPEC.md). This is not a separate application.
+Implementation ownership: human review in [`02_episode_review/`](../../02_episode_review/SPEC.md), findings in [`03_validation_harness/`](../../03_validation_harness/SPEC.md), persistence/export in [`01_data_pipeline/`](../../01_data_pipeline/SPEC.md). This is not a separate application.
 
 ## Purpose
 

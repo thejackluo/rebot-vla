@@ -154,7 +154,7 @@ Assign one owner to shared schema files and one owner to the reviewer shell. Use
 
 ### Component folders and approved defaults
 
-- Created local `SPEC.md` files in `data_pipeline/`, `episode_review/`, existing `data_checker/`, and `vla_harness/`.
+- Created local `SPEC.md` files in `01_data_pipeline/`, `02_episode_review/`, existing `03_validation_harness/`, and `04_vla_harness/`.
 - Consolidated audio/action labels and human error review into the episode workbench; ingestion/storage/export into the pipeline; isolated validation into the existing checker.
 - Recorded Jack's approval of manual text plus optional audio, simple phase labels, camera switching, and manual task-error review.
 - Integrated Janhavi's collector as an existing upstream producer; exact identity relative to `data-collect` and its export sample are still unresolved.

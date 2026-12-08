@@ -20,7 +20,7 @@ Jack accepted these first-version defaults:
 - [Reviewer](../docs/components/episode-reviewer.md)
 - [Audio/action labels](../docs/components/audio-labeling.md)
 - [Error analysis](../docs/components/error-analysis.md)
-- [Data pipeline interface](../data_pipeline/SPEC.md)
+- [Data pipeline interface](../01_data_pipeline/SPEC.md)
 
 Use root contracts for fields, IDs, time semantics, and task-plan bindings. This workbench does not invent a second dataset format.
 

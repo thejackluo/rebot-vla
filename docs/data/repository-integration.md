@@ -2,11 +2,11 @@
 
 ## Inspection scope
 
-Locally inspected: user-supplied `reBot-main/` snapshot, the checker baseline originally inspected at `e98a00a067bcbbb076033e000945ba061567d148`, and the subsequently added `data-collect/` checkout.
+Locally inspected: user-supplied `reBot-main/` snapshot, the checker baseline originally inspected at `e98a00a067bcbbb076033e000945ba061567d148`, and the subsequently added `00_data-collect/` checkout.
 
 The snapshot is untracked in this checkout and has no supplied upstream commit identity. It was not installed or executed. Do not treat its filenames, comments, calibration outputs, or tests as a fresh hardware validation.
 
-Initial web requests to private/internal repositories returned GT sign-in pages. A later local `data-collect/` checkout is now source-inspected at clean commit `67f3c32550a7013e3f972ed47ae6d189218c9cfd`; it was not run. `theAutobot` remains described only by Jack's supplied notes. Organization counts and update-date summaries have not been independently checked.
+Initial web requests to private/internal repositories returned GT sign-in pages. A later local `00_data-collect/` checkout is now source-inspected at clean commit `67f3c32550a7013e3f972ed47ae6d189218c9cfd`; it was not run. `theAutobot` remains described only by Jack's supplied notes. Organization counts and update-date summaries have not been independently checked.
 
 ## Repository boundaries
 
@@ -19,9 +19,9 @@ Do not duplicate ROS recording/control work before inspecting the actual interfa
 
 ## Newly inspected recorder interface
 
-[`data_logger.py`](../../data-collect/leader-follower/data_logger.py) records leader, mapped target, and feedback streams separately. It preserves source timestamps plus multiple receive clocks and writes episode metadata/configuration copies. Its completed/failed status describes recording termination, not task outcome.
+[`data_logger.py`](../../00_data-collect/leader-follower/data_logger.py) records leader, mapped target, and feedback streams separately. It preserves source timestamps plus multiple receive clocks and writes episode metadata/configuration copies. Its completed/failed status describes recording termination, not task outcome.
 
-[`joint_mapping.json`](../../data-collect/leader-follower/joint_mapping.json) currently maps five leader channels to five mock joints. The mapper copies leader timestamps to the mapped output and clamps its mapped positions. Those are not verified physical command application timestamps or a six-joint ReBot mapping.
+[`joint_mapping.json`](../../00_data-collect/leader-follower/joint_mapping.json) currently maps five leader channels to five mock joints. The mapper copies leader timestamps to the mapped output and clamps its mapped positions. Those are not verified physical command application timestamps or a six-joint ReBot mapping.
 
 No cameras, gripper recording, language instructions, or task-success labels are captured by this logger. Preserve its existing CSVs as raw input and add a separate adapter; do not label it a complete video demonstration dataset. The README still lists logger/mock feedback as next steps despite source files existing, so source presence and README plans should not be confused with runtime readiness.
 
@@ -94,4 +94,4 @@ Do not copy hardware launch/stop/calibration commands into the viewer or model h
 
 ## Publication
 
-Do not automatically add `reBot-main/` or the nested `data-collect/` repository to the public repository. Confirm license, team permission, intended distribution, and calibration/media sensitivity first. Relative source links only work where those local folders are present; upstream links may require GT access. Preserve source attribution when reusing code.
+Do not automatically add `reBot-main/` or the nested `00_data-collect/` repository to the public repository. Confirm license, team permission, intended distribution, and calibration/media sensitivity first. Relative source links only work where those local folders are present; upstream links may require GT access. Preserve source attribution when reusing code.

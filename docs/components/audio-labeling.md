@@ -2,7 +2,7 @@
 
 Status: specified. Keep audio capture simple while supporting reviewed action segments and future training handoff. No audio, transcription, labeling, or training implementation is claimed.
 
-Implementation owner: [`episode_review/SPEC.md`](../../episode_review/SPEC.md). Jack approved manual text plus optional recording for the first version; automatic transcription is deferred.
+Implementation owner: [`02_episode_review/SPEC.md`](../../02_episode_review/SPEC.md). Jack approved manual text plus optional recording for the first version; automatic transcription is deferred.
 
 ## First version
 

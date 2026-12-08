@@ -1,4 +1,4 @@
-# Episode Quality Checks (`data_checker/`)
+# Episode Quality Checks (`03_validation_harness/`)
 
 > **Unvalidated starting point.** Jack identified this as a teammate-recommended tool, not his completed implementation. The commands, intended detections, thresholds, and original notes below have not been independently verified in this documentation pass. Use the [validation specification](../docs/components/validation-harness.md) and [progress tracker](../docs/planning/progress.md) for the current plan. No detection counts or training-approval claims are established.
 
