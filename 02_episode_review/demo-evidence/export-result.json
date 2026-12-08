@@ -1,0 +1,94 @@
+{
+  "asset_refs": [
+    {
+      "availability": "available",
+      "media_id": "media-14abeaba8c025487c761903d",
+      "role": "source_video"
+    },
+    {
+      "availability": "available",
+      "media_id": "media-cc2ffc41e06bb7af3be1d3a0",
+      "role": "source_video"
+    },
+    {
+      "availability": "available",
+      "media_id": "manifest-a685b4031fbd538136ff5977",
+      "role": "manifest"
+    }
+  ],
+  "eligibility": {
+    "purpose": "annotation_only",
+    "reasons": [
+      {
+        "code": "approved_annotations_selected",
+        "message": "1 approved annotation revision(s) selected."
+      },
+      {
+        "code": "records_excluded",
+        "message": "1 record revision(s) were excluded with reasons."
+      }
+    ],
+    "robot_action_candidate": false,
+    "status": "eligible"
+  },
+  "episode_key": "ep-1615de0c63d469bb970e7fe6",
+  "excluded_records": [
+    {
+      "kind": "annotation",
+      "reasons": [
+        {
+          "code": "annotation_unreviewed",
+          "message": "Only approved annotation revisions are exported."
+        }
+      ],
+      "record_id": "integration-test-note",
+      "revision": 1
+    }
+  ],
+  "export_id": "export-11def58b51f41d6374bf5ad8",
+  "included_records": [
+    {
+      "kind": "annotation",
+      "record_id": "integration-instruction-1",
+      "revision": 5
+    },
+    {
+      "kind": "harness_run",
+      "record_id": "integration-harness-1",
+      "revision": 1
+    },
+    {
+      "kind": "validation_report",
+      "record_id": "integration-validation-1",
+      "revision": 1
+    }
+  ],
+  "limitations": [
+    {
+      "code": "manifest_only",
+      "message": "This export is a manifest of selected revisions and references, not a native training dataset or copied footage."
+    },
+    {
+      "code": "audio_missing",
+      "message": "The source declares no audio capability."
+    }
+  ],
+  "manifest_media_id": "manifest-a685b4031fbd538136ff5977",
+  "manifest_path": null,
+  "purpose": "annotation_only",
+  "schema_version": "rebot.export/1",
+  "simulation_ref": null,
+  "source_ref": {
+    "hashes": {
+      "data/chunk-000/file-000.parquet": "sha256:ee6b58c2689df7d842fa4666fa99eefe5d8849fe414edb5cf1939c39f1e9969f",
+      "meta/episodes/chunk-000/file-000.parquet": "sha256:1aecb86f0abe7443189994a41d7f44ca4516743fc458cb7bfd9a4b906a6a1d09",
+      "meta/info.json": "sha256:efab3387909bbced656a4004e693ba0168e94af6795f121695a61f7b1af85657",
+      "meta/tasks.parquet": "sha256:abf73ce35a80e2e4ca5d1355ee0f6050f479cee6ddf91830008f568d83d982c9"
+    },
+    "kind": "lerobot",
+    "permissions": "unverified",
+    "population": "physical",
+    "revision": "975f14991f6d944f8ae418512998a66a0151e40a",
+    "source_id": "so101-public"
+  }
+}
