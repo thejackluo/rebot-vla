@@ -1,6 +1,6 @@
 # Episode Quality Checks (`data_checker/`)
 
-> **Unvalidated starting point.** Jack identified this as a teammate-recommended tool, not his completed implementation. The commands, intended detections, thresholds, and original notes below have not been independently verified in this documentation pass. Use the [validation specification](../docs/validation-harness.md) and [progress tracker](../docs/progress.md) for the current plan. No detection counts or training-approval claims are established.
+> **Unvalidated starting point.** Jack identified this as a teammate-recommended tool, not his completed implementation. The commands, intended detections, thresholds, and original notes below have not been independently verified in this documentation pass. Use the [validation specification](../docs/components/validation-harness.md) and [progress tracker](../docs/planning/progress.md) for the current plan. No detection counts or training-approval claims are established.
 
 An existing prototype for inspecting demonstration recordings. It attempts episode checks and writes review reports. Treat findings as review candidates, not instructions to delete recordings or automatic approval for training. No team demonstration dataset has been supplied for this workflow yet.
 

@@ -29,7 +29,7 @@ A missing camera is a visible state, not an empty success screen. Missing traces
 
 ## Inputs and outputs
 
-Consume the [episode bundle and finding records](data-contract.md), not the checker's Markdown summary. A bridge from the existing CSV is permitted temporarily, but must explicitly mark fields that cannot be recovered.
+Consume the [episode bundle and finding records](../data-contract.md), not the checker's Markdown summary. A bridge from the existing CSV is permitted temporarily, but must explicitly mark fields that cannot be recovered.
 
 Save review decisions and annotations outside the source dataset. Opening an episode must not trigger microphone access or any robot connection.
 
@@ -54,6 +54,25 @@ Precise bidirectional playback/plot synchronization is stretch scope, not a reas
 - [ ] Out-of-range annotation intervals are rejected.
 - [ ] Original input file hashes remain unchanged.
 - [ ] The demo works locally without a robot or checkpoint.
+
+## Action labels and error review
+
+The annotation panel also supports manually defining task phases, such as approach, grasp, lift, transport, and release. Show intended instruction separately from observed behavior. An attempted grasp and a successful grasp must not have indistinguishable labels.
+
+Follow the [audio/action-labeling specification](audio-labeling.md) for segments, provenance, and approval. Allow text-only labels when no narration exists; microphone use is optional for each label.
+
+Display two separate issue lanes:
+
+- Recording findings from automated checks: missing frames, bad timestamps, incompatible channels.
+- Reviewed task events: missed grasp, dropped object, wrong target, recovery, or unknown outcome.
+
+An automated finding may propose a task-error review, but must not silently become an approved task-error label. Reviewers can mark evidence inconclusive or dispute a proposed error.
+
+Show error evidence at the relevant interval and allow linking it to a task phase. Store recovery attempts separately from the original failure. Follow [error analysis](error-analysis.md) and keep outcomes, annotations, and training eligibility separate.
+
+## Export preview
+
+Before export, show the selected purpose, included segments, unresolved labels, missing action streams, and exclusion reasons. A video-only annotation export must remain available without suggesting that it supplies robot action targets. See [training handoff](training-export.md).
 
 ## Scope cuts
 

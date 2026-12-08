@@ -18,6 +18,7 @@ No new training, physical deployment, or autonomous rollout is required for this
 - Pin tested dependencies and source revisions.
 - Agree on a proposed team data contract with recording/arm owners.
 - Recover Andy's last runnable setup or record why it is unavailable.
+- Review task/action vocabulary, annotation approval rules, and recording-versus-task error categories with dataset and policy owners.
 
 Acceptance: a teammate can reproduce the offline demo from documented inputs and inspect its provenance; unsupported checks are explicit.
 
@@ -26,6 +27,7 @@ Acceptance: a teammate can reproduce the offline demo from documented inputs and
 - Inspect one permitted export from the actual team recorder, when available.
 - Resolve per-channel mapping/units, clocks, calibration references, and outcome labels.
 - Tune checks against reviewed known-good/known-bad pilot recordings.
+- Validate timed action labels and reviewed task-error evidence; export annotation-only data separately from action-supervised candidates.
 - Choose a simulation path deliberately: mock-controller integration and physics-based manipulation answer different questions.
 
 Acceptance: reviewer displays the pilot correctly and findings are reviewed with hardware owners. If no team data exists, continue public-data validation and record the blocker rather than invent pilot results.
@@ -36,6 +38,7 @@ Acceptance: reviewer displays the pilot correctly and findings are reviewed with
 - Record preprocessing, cameras, action normalization, timing, and model revision.
 - Confirm a scripted controller and success predicate before adapting any policy to a fixed ReBot simulation task.
 - If justified, propose targeted data collection for categorized failures.
+- Connect observed trial errors to versioned inputs/instructions and a held-out evaluation protocol rather than train immediately on every flagged episode.
 
 Acceptance: a supported baseline has saved evidence, or a precise reproducible blocker. Do not infer embodiment compatibility from a successful load or matching action size.
 

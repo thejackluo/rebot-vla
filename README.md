@@ -15,32 +15,47 @@ This repository is **not a working ReBot VLA policy**. No tested checkpoint or m
 - **Specified, not implemented:** episode reviewer, validation harness, audio-labeling workflow, and offline VLA harness.
 - **Existing team research:** [`data-collection-background.md`](data-collection-background.md), authored by Achyut Venkatesh.
 
-Use the [progress tracker](docs/progress.md) for implementation and evidence status. A checked-off plan item is not a substitute for a saved test result.
+Use the [progress tracker](docs/planning/progress.md) for implementation and evidence status. A checked-off plan item is not a substitute for a saved test result.
 
 ## Four connected components
 
-1. **[Episode reviewer](docs/episode-reviewer.md):** video, state/action traces, findings, and human review decisions.
-2. **[Validation harness](docs/validation-harness.md):** isolated recording defects, expected findings, controls, and regression tests.
-3. **[Audio labeling](docs/audio-labeling.md):** record short spoken labels while viewing a video; review text and export timed annotations. Manual text is the minimum path; transcription is optional.
-4. **[VLA harness foundation](docs/vla-harness.md):** explicit observation/action interfaces, mock-tested output validation, and reproducible logs. No autonomous rollout or hardware execution in the first version.
+1. **[Episode reviewer](docs/components/episode-reviewer.md):** video, state/action traces, findings, and human review decisions.
+2. **[Validation harness](docs/components/validation-harness.md):** isolated recording defects, expected findings, controls, and regression tests.
+3. **[Audio and action labeling](docs/components/audio-labeling.md):** record short spoken labels, define action segments, and review text/outcomes. Manual text is the minimum path; transcription is optional.
+4. **[VLA harness foundation](docs/components/vla-harness.md):** explicit observation/action interfaces, mock-tested output validation, and reproducible logs. A future prompt-to-task-to-controller stage connects language to grounded motion targets; no autonomous rollout or hardware execution exists in the first version.
 
-Proposed flow: public episode → inspect → validate → record/review labels → export evidence. A later policy adapter consumes only explicitly approved, compatible inputs.
+Proposed flow: public episode → inspect → validate → record/review action labels and errors → export evidence. [Error analysis](docs/components/error-analysis.md) and [training handoff](docs/components/training-export.md) connect these components to future data collection and learning. Video-only labels do not supply missing robot actions; fine-tuning remains conditional on data/model compatibility.
 
-## Existing checker: unverified smoke-test recipe
+## Setup (one command)
 
-These commands use the existing scripts and run from the repository root. Python dependencies are declared in [`requirements.txt`](requirements.txt) and in the conda environment [`environment.yml`](environment.yml). A smoke run succeeded on one Windows machine with Python 3.13; installation on other platforms is still unverified. No application launcher exists yet.
+Requires [Miniconda](https://docs.conda.io/projects/conda/en/latest/user-guide/install/index.html) (or Python 3.13 with pip). From the repository root, this one command creates the `rebot-vla` environment with every dependency for the committed tooling — Python 3.13, numpy, pandas, pyarrow (Parquet), matplotlib, PyYAML, and OpenCV:
 
 ```powershell
-conda env create -f environment.yml   # or: python -m pip install -r requirements.txt
+conda env create -f environment.yml
+```
+
+Activate it before running anything (a shell setting, not another install):
+
+```powershell
 conda activate rebot-vla
 ```
+
+**Prefer pip?** `python -m pip install -r requirements.txt` installs the same packages. Use `python -m pip` so `python` and `pip` cannot point at different interpreters.
+
+**What the command does not install:** `data-collect/leader-follower/` is team ROS 2 code for the robot computer (ROS 2 Jazzy + Dynamixel hardware) and is intentionally ignored in this repository. The optional video-sync check also needs `ffprobe` on `PATH` (`winget install Gyan.FFmpeg`, `brew install ffmpeg`, or `sudo apt install ffmpeg`).
+
+> A smoke run succeeded on one Windows machine with Python 3.13. Installation on other platforms is still unverified, and no application launcher exists yet.
+
+## Smoke test (unverified recipe)
+
+These commands exercise the existing checker and run from the repository root:
 
 ```powershell
 python data_checker/make_fake_dataset.py --out local_data/fake_dataset
 python data_checker/check_episodes.py --root local_data/fake_dataset --urdf local_data/fake_dataset/fake_robot.urdf --labels local_data/fake_dataset/labels.csv --out local_results/fake_smoke
 ```
 
-Expected output *files*, if execution succeeds: `report.csv`, `summary.md`, and optional plots. Expected detection counts must be measured, not copied from previous notes or slides.
+The measured smoke run reported `12 episodes: 3 pass, 6 warn, 3 fail` and wrote `local_results/fake_smoke/summary.md` plus CSV and PNG reports. Reproduce it rather than copying counts into slides; expected detection counts must be measured, not copied from previous notes or slides.
 
 The generated data is **synthetic joint signals**, not a physics-based pick-and-place rollout. Generated videos, if available, are random imagery rather than robot footage. Keep generated data and personal audio local; do not stage these output folders for publication.
 
@@ -57,10 +72,13 @@ The generated data is **synthetic joint signals**, not a physics-based pick-and-
 - [Documentation index](docs/README.md)
 - [Architecture and scope](docs/architecture.md)
 - [Shared data contract](docs/data-contract.md)
+- [Natural-language task output contract](docs/task-interface-contract.md)
+- [LeRobot recording, video, and label handoff](docs/lerobot-interface-contract.md)
 - [Team repositories and ReBot integration](docs/repository-integration.md)
-- [Execution plan and progress](docs/progress.md)
-- [Spring 2027 roadmap](docs/roadmap.md)
-- [Demo, evidence, and presentation checklist](docs/demo-and-evidence.md)
+- [Team scope and handoffs](docs/team-handoffs.md)
+- [Execution plan and progress](docs/planning/progress.md)
+- [Spring 2027 roadmap](docs/planning/roadmap.md)
+- [Demo, evidence, and presentation checklist](docs/planning/demo-and-evidence.md)
 
 ## Team boundaries and attribution
 

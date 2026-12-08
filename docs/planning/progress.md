@@ -54,8 +54,11 @@ Exit: saved expected/observed results with exact inputs/config, not assumed “9
 - [ ] Enter/edit text and approve the label.
 - [ ] Save, reload, export, and re-import annotations.
 - [ ] Handle microphone denial and cancellation.
+- [ ] Add reviewed task/action segments with intended versus observed meaning.
+- [ ] Link reviewed errors and recovery intervals without overwriting original failures.
+- [ ] Preview annotation-only versus conditional robot-training eligibility.
 
-Exit: a reviewable post-hoc spoken annotation tied to a video interval. No transcription or word alignment required.
+Exit: reviewable post-hoc spoken/text action labels tied to video intervals, with unknown outcomes preserved. No transcription, word alignment, or training run required.
 
 ### G4 — Offline policy harness foundation
 
@@ -119,5 +122,13 @@ Assign one owner to shared schema files and one owner to the reviewer shell. Use
 - External access: team repo pages returned sign-in, not source.
 - Runtime results: none. No checker, microphone, viewer, model, or hardware test run.
 - Next action: G0, then one end-to-end reviewer/validation/audio path.
+
+### Documentation organization and labeling expansion
+
+- Completed: split component specifications into `docs/components/` and planning into `docs/planning/`; retain shared contracts, architecture, and integration at the docs root.
+- Added: proposed action-segment labels, reviewed error records, conditional training export, and a team-handoff summary based on Jack's supplied context.
+- Attribution: October assignment details remain user-supplied; current individual implementations and ownership still need team confirmation.
+- Runtime results: none in this pass. This update changes documentation, not the checker or application.
+- Next action: implement one episode review/record-label/export path against the shared contract.
 
 For each subsequent session append: date/time, contributor, goal, changes, commands, input/config revisions, results including failures, evidence paths, blockers, and next action. Check a gate only after its acceptance evidence is saved. Do not overwrite earlier failed runs.

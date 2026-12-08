@@ -10,9 +10,9 @@ The harness tests software behavior; it is not a robot simulator or VLA benchmar
 
 ## Existing starting point
 
-- [`check_episodes.py`](../data_checker/check_episodes.py): loader, heuristics, CSV/Markdown reports, and optional plots.
-- [`make_fake_dataset.py`](../data_checker/make_fake_dataset.py): generated joint signals with seeded perturbations.
-- [`README.md`](../data_checker/README.md): original usage and claims, pending verification.
+- [`check_episodes.py`](../../data_checker/check_episodes.py): loader, heuristics, CSV/Markdown reports, and optional plots.
+- [`make_fake_dataset.py`](../../data_checker/make_fake_dataset.py): generated joint signals with seeded perturbations.
+- [`README.md`](../../data_checker/README.md): original usage and claims, pending verification.
 
 Do not assume the generator's intended clean controls pass. Its videos, when generated, contain random imagery. Its fake robot bounds are fixture settings, not approved ReBot limits.
 
@@ -71,6 +71,22 @@ Keep initial code changes targeted. Freeze reproducible behavior with tests befo
 - [ ] Test results include unexpected findings and failures, not just passes.
 - [ ] Repeated runs with identical inputs/config produce identical findings.
 - [ ] Original recordings remain unchanged.
+
+## Annotation and export validation
+
+Extend the harness as those features are implemented:
+
+- Reject out-of-bounds, reversed, or non-finite segment times and dangling media references.
+- Validate label kinds, taxonomy version, approval revision, and error evidence links.
+- Preserve unknown/occluded behavior rather than require guessed phase labels.
+- Invalidate approval when approved content or timing changes.
+- Keep whole-task instructions from being silently replaced by phase narration.
+- Ensure video-only input cannot receive robot-action-training eligibility.
+- Keep corrupted copies, repeated footage, and annotations of the same source in the same split group.
+- Prevent excluded failure segments or their overlapping action chunks from leaking into successful-demonstration exports.
+- Confirm that rejected findings remain in history rather than disappearing from evidence.
+
+The checker validates record structure and eligibility rules, not whether a human's visual interpretation is correct. Evaluate annotation agreement separately if the project later needs label-quality measurements.
 
 ## Artifacts
 

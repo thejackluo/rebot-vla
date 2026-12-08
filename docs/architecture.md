@@ -14,11 +14,22 @@ The first input is public data, not a presumed ReBot recording. The eventual res
 2. **Episode bundle:** provides source references, camera segments, ordered channels, timestamps, instruction, and available outcome.
 3. **Validation harness/checker:** produces structured findings and per-check availability.
 4. **Reviewer:** displays footage and traces with those findings and stores human decisions.
-5. **Audio labels:** records short narration clips, anchors them to selected video intervals, and stores reviewed text.
-6. **Evidence export:** captures provenance, reports, annotations, and reproducible run information.
-7. **Offline policy harness:** later consumes declared compatible observations and instructions; validates and logs outputs without controlling a robot.
+5. **Audio/action labels:** records short narration clips or text-only labels, anchors them to selected video intervals, and stores reviewed instructions, action phases, and outcomes.
+6. **Error analysis:** links recording findings and separately reviewed task failures/recoveries to evidence, preserving uncertainty and reviewer decisions.
+7. **Evidence/training handoff:** exports provenance, reports, annotations, exclusions, and compatible data references for a declared purpose.
+8. **Offline policy harness:** later consumes declared compatible observations and instructions; validates and logs outputs without controlling a robot.
 
 The viewer and checker share records rather than parsing each other's prose. Audio labels reference episode IDs and video time, not joint-array offsets. A policy adapter must explicitly declare its action semantics; matching vector lengths is insufficient.
+
+## Natural language to joint targets: future harness stage
+
+Jack's language-to-motion goal belongs inside the [VLA harness](components/vla-harness.md), not in the audio recorder. The proposed hierarchical path is:
+
+Prompt → structured task/subgoals → scene-grounded object/target references → skill or policy selection → verified controller/kinematic mapping → joint targets plus separate gripper command.
+
+Grounding requires scene observations, calibration, frames, and robot/controller conventions. Text does not uniquely specify joint positions. Missing/ambiguous targets block planning; a language model's suggested coordinates are not measurements. Some future policies may predict low-level actions directly instead of using this hierarchy; record which execution path is under test.
+
+The first delivery may define/test a task-plan record with fixtures but does not command a robot. Coordinate decomposition and execution interfaces with Nishant and policy inputs with Janhavi. See [team handoffs](team-handoffs.md).
 
 ## First delivery
 
@@ -27,6 +38,7 @@ The viewer and checker share records rather than parsing each other's prose. Aud
 - Structured findings with pass/warn/fail and explicit skipped/error states.
 - Deterministic fault tests with controls.
 - Microphone start/stop, a selected video interval, editable label text, and annotation export.
+- Manual task/action segments and reviewed error evidence, with annotation-only export when action targets are unavailable.
 - Mock-tested policy contract and run logs if the integrated review path is working.
 
 ## Not required for the first delivery
@@ -61,3 +73,5 @@ The stack is not selected in this documentation pass. Choose the lightest local 
 - Synthetic, simulated, and physical sources remain distinguishable.
 - Microphone capture is explicit, visible, local by default, and never starts on page load.
 - No policy output reaches a robot in the initial implementation.
+- Recording defects, failed tasks, and model/interface failures have different meanings and remain separate.
+- Human video/audio annotations do not invent missing robot action supervision.
