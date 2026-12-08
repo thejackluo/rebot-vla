@@ -21,7 +21,15 @@ import json
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
+
+try:
+    import pandas as pd
+    import pyarrow  # noqa: F401  pandas needs it to write .parquet files
+except ImportError as exc:  # nicer message than pandas' "no usable engine"
+    raise SystemExit(
+        f"Missing dependency ({exc.name}). Install the script requirements with:\n"
+        f"  python -m pip install numpy pandas pyarrow matplotlib pyyaml"
+    ) from exc
 
 FPS = 30
 JOINTS = ["joint1", "joint2", "joint3", "joint4", "joint5", "joint6", "gripper"]
