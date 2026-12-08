@@ -2,6 +2,8 @@
 
 Status: existing prototype code retained; this folder now also owns the validation-harness specification. No new check logic or regression tests were implemented by creating this file.
 
+Implementation backlog: [R00, R05, R06, and deferred R13](../docs/planning/roadmap.md). Runtime review confirmed preflight defects; tests for them take priority over additional motion heuristics.
+
 ## Responsibility
 
 Keep integrity checks, fixture construction, assertion-based validation, and structured reports together in the existing component. Do not create a second `validation/` package beside it.

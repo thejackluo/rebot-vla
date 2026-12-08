@@ -2,6 +2,8 @@
 
 Status: component folder/specification created. No checkpoint, language parser, model adapter, or execution environment is implemented here.
 
+Implementation backlog: [R14 and conditional R16](../docs/planning/roadmap.md), after the review/export path. Do not block a useful dataset tool on model or robot availability.
+
 ## Responsibility
 
 Consolidate offline policy-interface testing and future natural-language task decomposition in one component. Keep language interpretation, grounded planning, and robot action mapping as separate stages inside it.

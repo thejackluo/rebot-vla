@@ -2,6 +2,8 @@
 
 Status: component folder/specification created; no UI, recorder, or launcher is implemented.
 
+Implementation backlog: [R07–R11 and integrated R17](../docs/planning/roadmap.md). Begin against the actual normalized episode and durable store, not the legacy checker's prose report.
+
 ## Responsibility and consolidation
 
 One workbench owns video/trace inspection, manual action labels, optional recorded audio, review decisions, and human task-error annotation. Do not build separate audio-labeling or error-review applications.

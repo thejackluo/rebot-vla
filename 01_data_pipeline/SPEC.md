@@ -2,6 +2,8 @@
 
 Status: component folder/specification created; adapter, workspace store, and exporter are not implemented.
 
+Implementation backlog: [R01–R04, R09, R12, and conditional R15](../docs/planning/roadmap.md). Start with records and one episode; do not implement the full exporter/model contract first.
+
 ## Responsibility
 
 Own source ingestion, normalized episode records, annotation-workspace persistence, and export. Consolidate dataset adapters and training handoff here rather than building separate ingestion/export applications.
