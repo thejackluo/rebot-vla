@@ -2,13 +2,26 @@
 
 Status: specified. No model-specific converter, training run, or fine-tuned checkpoint exists.
 
+Implementation owner: [`data_pipeline/SPEC.md`](../../data_pipeline/SPEC.md), together with source ingestion and workspace storage.
+
 ## Goal
 
 Export reviewed language/action annotations, recording findings, and error evidence with enough provenance for the policy team to make a training decision. Avoid calling a video-label file a robot-action dataset when it lacks the required targets.
 
 This supports Janhavi/Nishant's policy work; it does not establish a second training stack or assign their responsibilities.
 
-Use the [LeRobot boundary contract](../lerobot-interface-contract.md) for native format mappings and task/video joins, and the [task-output contract](../task-interface-contract.md) for optional reviewed plan/step references. Our annotation sidecars are not official native format fields.
+Use the [LeRobot boundary contract](../data/lerobot-interface-contract.md) for native format mappings and task/video joins, and the [task-output contract](../data/task-interface-contract.md) for optional reviewed plan/step references. Our annotation sidecars are not official native format fields.
+
+## General architecture
+
+1. **Selection resolver:** freeze source episodes, approved label/review revisions, and purpose.
+2. **Eligibility evaluator:** verify required streams/semantics, permissions, outcomes, and unresolved findings.
+3. **Time/label joiner:** associate native samples and action horizons with approved language intervals.
+4. **Split grouper:** preserve source/derivative group integrity and held-out boundaries.
+5. **Purpose-specific writer:** annotation-only manifest first; native robot-data conversion is a later tested adapter.
+6. **Round-trip validator:** reopen references/records, compare counts/IDs, and report exclusions and missing assets.
+
+Exports use a frozen selection, not live editor state. Partial output is not marked complete on failure. Do not rewrite native source tasks or videos when producing annotation-only exports.
 
 ## Export purposes
 
@@ -32,7 +45,7 @@ Preserve reviewed task failures, recoveries, recording errors, disputed annotati
 
 Preserve original episode instructions, approved phase labels, and narration separately. A model-specific configuration chooses one of these explicitly; never concatenate all speech into the task command.
 
-Use episode-relative half-open segment bounds from the [contract](../data-contract.md). Map labels through the actual observation timestamps/media segment mapping, not just `frame_number / fps` when timing is irregular.
+Use episode-relative half-open segment bounds from the [contract](../data/data-contract.md). Map labels through the actual observation timestamps/media segment mapping, not just `frame_number / fps` when timing is irregular.
 
 For chunked samples, verify that all target action times are eligible and that the conditioning language remains valid across the chunk. Do not let a sample cross excluded failure/unknown intervals or a phase boundary that changes its instruction unless the adapter explicitly defines and tests that behavior.
 

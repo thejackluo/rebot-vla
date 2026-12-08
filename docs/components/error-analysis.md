@@ -2,11 +2,19 @@
 
 Status: specified; no automated task-failure recognizer or model evaluation has been implemented.
 
+Implementation ownership: human review in [`episode_review/`](../../episode_review/SPEC.md), findings in [`data_checker/`](../../data_checker/SPEC.md), persistence/export in [`data_pipeline/`](../../data_pipeline/SPEC.md). This is not a separate application.
+
 ## Purpose
 
 Turn recording findings and reviewed task events into a traceable error set. Use it to decide what needs repair, review, re-recording, or a targeted demonstration pilot before proposing training.
 
 First delivery: extract recording findings from the checker and let a human annotate visible task failures on the reviewer timeline. Automatic recognition of missed grasps, wrong targets, or object drops is later research, not a promised video-analysis capability.
+
+## General architecture
+
+Finding/run/manual-event adapters → immutable evidence references → review queue → versioned error store → grouped summaries → disposition/collection handoff.
+
+The review queue proposes interpretations; the error store preserves approved, rejected, and inconclusive decisions. Summaries consume a frozen record revision and count event/episode populations explicitly. A future model-evaluation adapter can reuse this boundary without inventing task outcomes from checker flags.
 
 ## Separate error families
 
@@ -20,7 +28,7 @@ Use versioned codes rather than only free-text descriptions. The initial vocabul
 
 ## Evidence and review
 
-Use the [error-event contract](../data-contract.md). For each proposed event:
+Use the [error-event contract](../data/data-contract.md). For each proposed event:
 
 1. Preserve the original finding, source episode, and run/configuration.
 2. Attach a visible time interval, frame/sample reference, or log evidence.

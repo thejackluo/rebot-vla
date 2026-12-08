@@ -2,6 +2,8 @@
 
 Status: specified; no reviewer implementation or launcher exists yet.
 
+Implementation owner: [`episode_review/SPEC.md`](../../episode_review/SPEC.md), consolidating this feature with manual text/audio labels and task-error review.
+
 ## Purpose
 
 An independent artifact for inspecting public robot demonstrations and explaining automated findings. It also provides the video timeline used by the audio-labeling workflow.
@@ -27,9 +29,22 @@ An independent artifact for inspecting public robot demonstrations and explainin
 
 A missing camera is a visible state, not an empty success screen. Missing traces should not prevent standalone video annotation. Separate plot scales where units differ.
 
-## Inputs and outputs
+## General architecture
 
-Consume the [episode bundle and finding records](../data-contract.md), not the checker's Markdown summary. A bridge from the existing CSV is permitted temporarily, but must explicitly mark fields that cannot be recovered.
+- **Source catalog:** lists pinned datasets/episodes, available streams, schema, and permissions.
+- **Episode loader:** resolves metadata-backed file slices and channel/time mappings.
+- **Presentation state:** selected episode/camera/channel, playhead, selected interval, and unsaved edits. Changing this state does not rewrite a dataset.
+- **Finding/review service:** loads structured results and appends versioned review decisions.
+- **Annotation service:** owns segment/audio/text records and edit history.
+- **Export preview:** reads approved revisions and explains inclusion/exclusion; it is separate from the live UI.
+
+Flow: select episode → load a bounded bundle → render video/traces/coverage → inspect or annotate → save sidecars → preview export. Keep media decoding and data loading failures visible separately from annotation-save failures.
+
+Use a saved source revision plus episode ID as the reload key. Unsaved edits need an explicit save/discard decision when switching episodes. Recording stops before navigation. Store results as references, not copies of giant video buffers in every annotation.
+
+## Record boundary
+
+Consume the [episode bundle and finding records](../data/data-contract.md), not the checker's Markdown summary. A bridge from the existing CSV is permitted temporarily, but must explicitly mark fields that cannot be recovered.
 
 Save review decisions and annotations outside the source dataset. Opening an episode must not trigger microphone access or any robot connection.
 

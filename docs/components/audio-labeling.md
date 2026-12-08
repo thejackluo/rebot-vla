@@ -2,11 +2,28 @@
 
 Status: specified. Keep audio capture simple while supporting reviewed action segments and future training handoff. No audio, transcription, labeling, or training implementation is claimed.
 
+Implementation owner: [`episode_review/SPEC.md`](../../episode_review/SPEC.md). Jack approved manual text plus optional recording for the first version; automatic transcription is deferred.
+
 ## First version
 
 While reviewing a video, select an interval, record a short spoken label, type or edit its text, and save both against that interval.
 
 The minimum path needs no model, cloud service, or automatic transcription. Optional transcription may fill an editable draft later; it must not block recording, manual labels, or export.
+
+## General architecture
+
+- **Timeline selection:** supplies episode/camera/time interval independently of the microphone clock.
+- **Audio recorder:** explicit start/stop/cancel, visible activity, playable local clip.
+- **Label editor:** task/phase/narration kind, intended/observed meaning, editable text, outcome/evidence fields.
+- **Optional transcriber:** later converts a saved clip to a draft; records producer/configuration and never approves its own text.
+- **Annotation store:** persists asset reference, selected interval, edits, provenance, and review revision.
+- **Exporter:** consumes approved revisions and selected purpose, not unsaved editor state.
+
+Recording state: idle → permission request → recording → stopped/draft → saved, with explicit denied/cancelled/error paths. Label review is a separate state: unreviewed → approved/rejected; edits invalidate approval.
+
+Save a recording successfully before treating its reference as durable. If media storage fails, retain the draft/retry state rather than commit a label with a broken audio link. Text-only labels remain possible. All network transcription is opt-in, not assumed.
+
+The [selected dataset](../data/dataset-profile.md) declares no source audio, so every recorded voice clip is new post-hoc annotation. Preserve the source task instruction separately.
 
 ## Interaction
 
@@ -36,7 +53,7 @@ Synchronized narration during playback is optional later. It needs playback even
 
 Speech does not establish task success. Automatic action recognition is out of scope for the first version. A human may inspect silent footage and add a text-only action label, but must preserve uncertainty when the action or object is not observable.
 
-Use the annotation fields in the [shared contract](../data-contract.md). Preserve manual edits and original transcripts separately if transcription is added. Approved annotations may be exported for later dataset conversion; the export is not automatically a training-ready dataset.
+Use the annotation fields in the [shared contract](../data/data-contract.md). Preserve manual edits and original transcripts separately if transcription is added. Approved annotations may be exported for later dataset conversion; the export is not automatically a training-ready dataset.
 
 ## Label different actions, not just entire videos
 

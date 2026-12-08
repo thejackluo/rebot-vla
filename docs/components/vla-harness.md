@@ -2,11 +2,25 @@
 
 Status: specified. No tested checkpoint, working model environment, or model results are available.
 
+Implementation owner: [`vla_harness/SPEC.md`](../../vla_harness/SPEC.md), including future prompt decomposition rather than a separate language-control application.
+
 ## Objective
 
 Create an explicit, reproducible boundary between recorded observations/instructions and policy outputs. Test that boundary with a mock adapter before selecting or installing a real model.
 
 This is a separate harness from [recording validation](validation-harness.md). It tests the policy interface and logging, not demonstration quality.
+
+## General architecture
+
+- **Input builder:** resolves immutable observation, instruction, and annotation references.
+- **Task-plan stage:** optional hierarchical prompt decomposition using the root task-output contract.
+- **Grounding/capability gate:** establishes what the scene/controller actually supports; missing context blocks execution.
+- **Policy adapter:** mock first; real checkpoint only after environment reproduction.
+- **Output validator:** checks explicit action representation, shape, finite values, units, and declared bounds.
+- **Run/evidence writer:** stores mode, inputs/outputs, rejection reasons, and timing.
+- **Future execution adapter:** separately gated simulation/control mapping; absent in the initial offline path.
+
+The task-plan and low-level policy paths are distinct. Neither labels nor generated plans are fed directly to hardware. Reuse the error/annotation/export records instead of creating a competing set of dataset IDs.
 
 ## First version: no robot execution
 
@@ -43,7 +57,7 @@ For real inference, separate model load/preprocessing/inference timing and ident
 
 ## ReBot interface findings
 
-The [local arm snapshot](../repository-integration.md) expects six ordered arm positions and a separate gripper interface. Its point-to-point planning API is not automatically an action-chunk or high-rate policy controller.
+The [local arm snapshot](../data/repository-integration.md) expects six ordered arm positions and a separate gripper interface. Its point-to-point planning API is not automatically an action-chunk or high-rate policy controller.
 
 A future adapter must explicitly resolve action meaning, command timing, transformations, gripper conversion, and safety behavior. Do not stream arbitrary model outputs into `move_joints` or call a source snapshot “ReBot support.”
 
@@ -70,7 +84,7 @@ Keep semantic plan output and low-level action output separate. If a future poli
 
 ### First safe milestone
 
-Define the [task-output contract](../task-interface-contract.md) and test illustrative fixtures for step dependencies, missing grounding, ambiguous objects, and unsupported skills. Connect reviewed labels through the [dataset handoff](../lerobot-interface-contract.md). No actual parser, planner, checkpoint, or hardware adapter is implemented by this document.
+Define the [task-output contract](../data/task-interface-contract.md) and test illustrative fixtures for step dependencies, missing grounding, ambiguous objects, and unsupported skills. Connect reviewed labels through the [dataset handoff](../data/lerobot-interface-contract.md). No actual parser, planner, checkpoint, or hardware adapter is implemented by this document.
 
 Mock coordinates/joints must be marked fixture data and must not enter training exports as expert actions. Closed-loop simulation and a verified controller mapping are prerequisites before demonstrating prompt-to-motion.
 

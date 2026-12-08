@@ -2,11 +2,26 @@
 
 Status: specified. Existing checker/fixture code has been inspected, not independently executed.
 
+Implementation owner: [`data_checker/SPEC.md`](../../data_checker/SPEC.md). Keep the existing prototype and new isolated-test harness in one component.
+
 ## Purpose
 
 Measure whether a checker detects a known recording defect and whether it raises false alarms on unaffected controls. Public-data profiling and controlled defect validation answer different questions.
 
 The harness tests software behavior; it is not a robot simulator or VLA benchmark.
+
+## General architecture
+
+1. **Source adapter:** exposes raw order, declared schema, timestamps, and source references.
+2. **Prerequisite resolver:** marks which checks are eligible given units, timing, channels, and limits.
+3. **Check runner:** computes independent structured findings without repairing the raw input.
+4. **Fixture builder:** creates deterministic isolated cases and expected findings outside the source dataset.
+5. **Assertion evaluator:** compares actual reason/location/severity against declared expectations and controls.
+6. **Run writer:** saves configuration, findings, coverage, logs, and test summary.
+
+Checks consume episode records, not UI widgets. The same checker can run through a command or a reviewer-triggered job. A job has pending/running/completed/failed state, distinct from the data's pass/warn/fail/incomplete result.
+
+Separate fixture tests from public-data integration runs in reports. Compare against a frozen fixture/configuration, not whichever thresholds happened to make the current sample look good.
 
 ## Existing starting point
 
