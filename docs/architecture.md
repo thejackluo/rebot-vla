@@ -1,0 +1,63 @@
+# Architecture and scope
+
+Status: specified. The existing checker and supplied arm snapshot are source-inspected, not runtime-validated.
+
+## Objective
+
+Build a laptop workflow that helps a human inspect demonstrations, evaluate recording integrity, attach spoken language labels to video, and prepare reproducible offline policy experiments.
+
+The first input is public data, not a presumed ReBot recording. The eventual research question is whether reviewed demonstrations improve manipulation-policy performance; the first delivery tests tooling and interfaces, not that hypothesis.
+
+## One connected workflow
+
+1. **Dataset adapter:** reads an explicitly supported dataset revision without altering it.
+2. **Episode bundle:** provides source references, camera segments, ordered channels, timestamps, instruction, and available outcome.
+3. **Validation harness/checker:** produces structured findings and per-check availability.
+4. **Reviewer:** displays footage and traces with those findings and stores human decisions.
+5. **Audio labels:** records short narration clips, anchors them to selected video intervals, and stores reviewed text.
+6. **Evidence export:** captures provenance, reports, annotations, and reproducible run information.
+7. **Offline policy harness:** later consumes declared compatible observations and instructions; validates and logs outputs without controlling a robot.
+
+The viewer and checker share records rather than parsing each other's prose. Audio labels reference episode IDs and video time, not joint-array offsets. A policy adapter must explicitly declare its action semantics; matching vector lengths is insufficient.
+
+## First delivery
+
+- One public dataset adapter and a small fixed sample.
+- One episode displayed with available state/action traces.
+- Structured findings with pass/warn/fail and explicit skipped/error states.
+- Deterministic fault tests with controls.
+- Microphone start/stop, a selected video interval, editable label text, and annotation export.
+- Mock-tested policy contract and run logs if the integrated review path is working.
+
+## Not required for the first delivery
+
+- Model training, a verified VLA checkpoint, or real-model inference.
+- ReBot motion, live teleoperation, CAN access, or ROS bring-up.
+- Physics-based grasping, simulation-data generation, or 50–100 new episodes.
+- Automatic action recognition from silent video.
+- Automatic training approval or deletion of recordings.
+- Cloud accounts, multi-user collaboration, or a complex speech service.
+
+## Team interfaces
+
+- **Achyut's research:** source-backed comparison of collection methods. Link the study; do not relabel it as Jack's contribution.
+- **Jack's proposed tools:** reviewer, annotation flow, validation experiments, and reproducible evidence.
+- **Recording owners:** supply raw commands, observations, clocks, and task labels; proposed integration remains pending.
+- **Arm/calibration owners:** own command conventions, robot models, operating constraints, and hardware approval.
+- **Policy owners:** confirm checkpoint requirements and evaluation assumptions before any model result is claimed.
+
+## Proposed implementation boundaries
+
+Keep `data_checker/` initially. Add a dataset-adapter layer, reviewer, annotation storage, tests, and offline harness only as they become runnable. Do not reorganize the arm snapshot or create empty feature directories to imply progress.
+
+The stack is not selected in this documentation pass. Choose the lightest local implementation that supports video playback and microphone capture, then check current dependency documentation and pin a tested environment. Do not require the robot's software stack to open a recorded episode.
+
+## Shared invariants
+
+- Raw data is read-only; corruption tests use separate fixtures or copies.
+- Unknown units and unavailable clocks stay unknown.
+- Recording integrity, task outcome, label approval, and training eligibility are separate.
+- Every measurement has units, a population/denominator, and input/config provenance.
+- Synthetic, simulated, and physical sources remain distinguishable.
+- Microphone capture is explicit, visible, local by default, and never starts on page load.
+- No policy output reaches a robot in the initial implementation.

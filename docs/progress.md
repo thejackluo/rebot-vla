@@ -1,0 +1,123 @@
+# Execution plan and progress
+
+Presentation deadline supplied by Jack: **December 8, 2026 at 2 PM**. Timezone and team speaking allocation remain to be confirmed. The individual report is a separate deliverable; confirm its submission details in Canvas.
+
+This is a living implementation tracker, not a results report. No implementation or experiments are implied by the existence of these specifications.
+
+## Current baseline
+
+- [x] Inspect existing checker and synthetic generator.
+- [x] Inspect supplied ReBot API/configuration, gripper, calibration guide, and demo source.
+- [x] Write component specifications, common contract, integration notes, and roadmap.
+- [x] Replace the root placeholder README with a status-aware overview.
+- [ ] Independently execute and validate the existing checker.
+- [ ] Select and inspect a public dataset.
+- [ ] Implement reviewer, validation harness, audio labels, and offline harness.
+- [ ] Produce runtime evidence and update the presentation.
+
+The supplied snapshot remains untouched. Other team repositories require authenticated access. The current task is documentation; no app or new tests have been implemented in this pass.
+
+## Build order and gates
+
+### G0 — Freeze one public episode and shared interfaces
+
+- [ ] Select a small accessible dataset with permitted demo use.
+- [ ] Record exact revision, selected episodes/files, license, and source population.
+- [ ] Inspect actual channels, units, action semantics, video segments, and clocks.
+- [ ] Freeze the first episode/finding/annotation schema from the proposed contract.
+- [ ] Establish a tested dependency setup and reproducible environment.
+
+Exit: one readable episode plus a provenance/schema manifest. Unknown units remain unknown. Avoid downloading a full corpus.
+
+### G1 — Reviewer and checker integration
+
+- [ ] Show episode/video and available named traces.
+- [ ] Generate structured findings and explicit check coverage.
+- [ ] Save and reload a human review decision.
+- [ ] Keep original recordings unchanged.
+
+Exit: a reviewer can explain one episode and locate one finding. Precise synchronization may be deferred with visible limitations.
+
+### G2 — Validation evidence
+
+- [ ] Add isolated fixtures and expected findings.
+- [ ] Test duplicate timestamps, missing samples, non-finite values, and bad dimensions.
+- [ ] Record misses, unexpected findings, errors, and controls.
+- [ ] Execute a fixed public-data integration test.
+
+Exit: saved expected/observed results with exact inputs/config, not assumed “9/9” counts.
+
+### G3 — Simple spoken labels
+
+- [ ] Select a video interval.
+- [ ] Record/stop/listen to a microphone clip.
+- [ ] Enter/edit text and approve the label.
+- [ ] Save, reload, export, and re-import annotations.
+- [ ] Handle microphone denial and cancellation.
+
+Exit: a reviewable post-hoc spoken annotation tied to a video interval. No transcription or word alignment required.
+
+### G4 — Offline policy harness foundation
+
+- [ ] Implement deterministic mock adapter.
+- [ ] Validate missing inputs, invalid outputs, declared units, and bounds.
+- [ ] Save reproducible mock run logs.
+- [ ] Verify no hardware execution path.
+
+Exit: a mock interface demo, explicitly not model inference. Defer this implementation before sacrificing G1–G3 or sleep.
+
+### G5 — Presentation freeze
+
+- [ ] Export actual reports, test results, annotations, and provenance.
+- [ ] Record a short backup demo that runs without network access.
+- [ ] Replace unverified slide claims; confirm team contribution credits.
+- [ ] Include limitations and minimal/nominal/reach next-semester goals.
+- [ ] Rehearse within the allotted speaking time.
+- [ ] Link the actual evidence and repository revision in the research journal.
+
+Exit: presentation content is supported by saved evidence or clearly marked proposed.
+
+## Bounded work budget
+
+Planning budget, not a promise: up to six focused hours if available before the deadline, with a sleep cutoff chosen before coding.
+
+- First 45 minutes: G0 and interface decisions.
+- Next two hours: independent implementation lanes after G0.
+- Next 90 minutes: integration, tests, and blocker fixes.
+- Final 90 minutes: evidence, slides, backup, and rehearsal.
+
+Do not interpret this as permission to work through the night. If less time remains, cut second-dataset support, precise playback synchronization, optional transcription, and G4 implementation in that order. Preserve one working integrated path and honest evidence.
+
+## Parallel work, when implementation begins
+
+After the schema is frozen, separate file ownership:
+
+- Dataset/validation lane: adapter, findings, fixtures, tests.
+- Reviewer lane: video, traces, decisions, shared annotation UI.
+- Audio lane: recorder and annotation persistence behind the shared UI contract.
+- Integrator: smoke tests, provenance, docs, evidence, and optional mock harness.
+
+Assign one owner to shared schema files and one owner to the reviewer shell. Use worktrees or non-overlapping paths. Do not launch integration-dependent model work before the review pipeline runs.
+
+## Blockers and next actions
+
+- Public dataset unspecified → choose one, inspect a small sample.
+- Checker provenance unclear → confirm author and reuse permission.
+- Private team repos unavailable → request access or a permitted source/sample export.
+- Local arm snapshot revision unknown → request resolved upstream commit; do not publish it by default.
+- No model/checkpoint → implement only mock/offline contracts; request Andy's handoff later.
+- Speaking allocation unknown → confirm before editing the group deck.
+
+## Session log
+
+### Initial documentation pass
+
+- Completed: source inspection, README, specifications, integration notes, progress plan, and roadmap.
+- Documentation checks: local relative-link targets and trailing-whitespace checks passed. Snapshot links depend on the supplied local folder and may not exist in a public clone.
+- Existing checker README: added unvalidated-status guidance and corrected unsupported testing/eligibility assumptions; no checker logic changed.
+- Evidence: linked local source; checker baseline commit recorded in integration notes.
+- External access: team repo pages returned sign-in, not source.
+- Runtime results: none. No checker, microphone, viewer, model, or hardware test run.
+- Next action: G0, then one end-to-end reviewer/validation/audio path.
+
+For each subsequent session append: date/time, contributor, goal, changes, commands, input/config revisions, results including failures, evidence paths, blockers, and next action. Check a gate only after its acceptance evidence is saved. Do not overwrite earlier failed runs.

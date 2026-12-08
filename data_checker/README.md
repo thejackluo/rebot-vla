@@ -1,6 +1,8 @@
-# Episode Quality Checks (`data_qc/`)
+# Episode Quality Checks (`data_checker/`)
 
-Tools for checking recorded reBot demonstrations before we train on them. One command reads every episode in a LeRobot dataset, flags the bad ones, and writes a report saying which to keep, look at, or throw out.
+> **Unvalidated starting point.** Jack identified this as a teammate-recommended tool, not his completed implementation. The commands, intended detections, thresholds, and original notes below have not been independently verified in this documentation pass. Use the [validation specification](../docs/validation-harness.md) and [progress tracker](../docs/progress.md) for the current plan. No detection counts or training-approval claims are established.
+
+An existing prototype for inspecting demonstration recordings. It attempts episode checks and writes review reports. Treat findings as review candidates, not instructions to delete recordings or automatic approval for training. No team demonstration dataset has been supplied for this workflow yet.
 
 | File | What it does |
 |---|---|
@@ -11,11 +13,16 @@ Tools for checking recorded reBot demonstrations before we train on them. One co
 ## Setup
 
 ```bash
-pip install lerobot        # brings numpy, pandas, pyarrow
-pip install matplotlib pyyaml
+# pyarrow is not always pulled in by lerobot, and pandas needs it for .parquet
+pip install numpy pandas pyarrow matplotlib pyyaml
 # optional, for checking video frame counts: install ffmpeg (includes ffprobe)
 #   macOS: brew install ffmpeg    Ubuntu: sudo apt install ffmpeg
+#   Windows: winget install Gyan.FFmpeg   (or choco install ffmpeg)
 ```
+
+If you see `ImportError: Unable to find a usable engine; tried using: 'pyarrow', 'fastparquet'`,
+you are missing `pyarrow` — run `python -m pip install pyarrow`. Also make sure `python` and `pip`
+point at the same interpreter (`python -m pip ...` avoids the mix-up).
 
 ## Quick start (no robot needed)
 
@@ -25,7 +32,7 @@ python check_episodes.py --root fake_dataset --urdf fake_dataset/fake_robot.urdf
     --labels fake_dataset/labels.csv --out qc_report
 ```
 
-Open `qc_report/summary.md`. Episodes 0, 1 and 6 should pass, and every other episode should be flagged for the problem planted in it (listed at the top of `make_fake_dataset.py`).
+Open `qc_report/summary.md` if execution succeeds. The generator intends episodes 0, 1 and 6 as controls and plants problems in the others. Record actual findings and false alarms; those intended outcomes are not verified results. These are synthetic joint signals, not physics-based robot demonstrations.
 
 ## On real data
 
@@ -48,7 +55,7 @@ Success is whether the demo actually finished the task: the cube ended up in the
 
 It matters because imitation learning copies whatever is in the data. If an episode shows the arm dropping the cube, the policy learns to drop the cube. A failed demo can be perfectly clean data (smooth motion, no dropped frames) and still teach the wrong thing, so the other checks can't catch it.
 
-**LeRobot doesn't record success**, so someone has to mark it. Options, easiest first:
+Inspect the selected dataset for outcome labels; do not assume they are available or absent. This prototype reads success from an optional labels CSV. Possible team-labeling approaches:
 
 1. **Labels file (what this script uses).** After a session, run `--make-label-template`, fill in `yes`/`no` for each episode (plus an optional note like "dropped the cube"), and pass the file with `--labels`. Episodes marked `no` are set to `fail` and excluded from training.
 2. **Key press during recording.** The leader-follower team could add a key that marks the episode as success or failure at the end, saved into the dataset. That is less work later, but needs a change to the recording script.
@@ -80,15 +87,15 @@ All thresholds are in the `CONFIG` block at the top of `check_episodes.py`. They
 - **`summary.md`**: counts, tracking error per joint, and a table of every episode that needs a look.
 - **`episode_lengths.png`, `tracking_error.png`, `jerk_spikes.png`**: quick plots.
 
-**`warn` means look at it, not throw it out.** Open the episode in a viewer and decide. Only `fail` episodes are marked `keep_for_training = False`.
+**`warn` means look at it, not throw it out.** Open the episode in a viewer and decide. The current code marks only `fail` episodes as `keep_for_training = False`; do not use that field as training approval when required checks or outcome labels are unavailable. Separating integrity, outcomes, and eligibility is planned.
 
 To look at an episode, use LeRobot's viewer (`lerobot-dataset-viz`, which can also stream into Foxglove) or Rerun.
 
 ## Things to agree on with the leader-follower team
 
-The script assumes these. If any differ, change the flags (`--state-key`, `--action-key`, `--gripper`, `--units`).
+The script currently assumes these. Changing flags alone cannot establish compatible semantics, per-channel units, or synchronization. Confirm the mapping before enabling the relevant checks.
 
-1. **`action` = the leader arm's joint positions** and **`observation.state` = the follower's**, same joints in the same order. This is LeRobot's default for leader-follower. Without it the tracking check is meaningless.
+1. **`action` and `observation.state` must represent comparable commands/measurements**, with verified mapping and units. Do not assume `action` is the raw leader position. The current code does not enforce this distinction.
 2. **Joint names in `meta/info.json` match the URDF** (`joint1` ... `joint6`, `gripper`), so limits can be matched. Names like `joint1.pos` also work.
 3. **Units** (radians or degrees) are the same everywhere.
 4. **A fixed frame rate** (e.g. 30 fps).
@@ -96,6 +103,6 @@ The script assumes these. If any differ, change the flags (`--state-key`, `--act
 
 ## Known limitations
 
-- Developed against LeRobot's v3.0 layout (v2.1 is also handled). I tested it on the fake dataset, but not yet on a dataset recorded by `lerobot-record`, so the first real run may need small fixes.
+- Contains intended v3.0/v2.1 loading paths; actual compatibility and the claimed synthetic-test behavior remain unverified. A fixed public dataset and regression tests are required before advertising support.
 - The video check compares frame counts only. It can't tell whether a camera froze while still producing frames.
 - Jerk thresholds are relative to the dataset itself. If every episode is jerky, none will stand out, so check `max_jerk_x_threshold` and look at a few episodes by eye.
