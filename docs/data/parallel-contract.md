@@ -43,6 +43,8 @@ Use UTF-8, finite numeric values, explicit nulls, and stable string IDs. Reject 
 
 Source NaN/inf values cannot be silently repaired or lost: project numeric samples use null at that position plus a `quality_events` entry naming the source sample/field and original token. The checker treats that event/null as invalid data. The same applies to an invalid timestamp.
 
+Each quality event has `stream`, `sample_id`, `field` (for example `values[0]` or `t_s`), `kind="nonfinite"`, and `raw_value` (`NaN`, `inf`, or `-inf`). Unknown or invalid non-numeric tokens may use kind `invalid_token` with the original string.
+
 Safe envelope validation belongs to Milestone 1; **scientific validity of sample values/shapes belongs to Milestone 3**. Preserve malformed/ragged source rows for diagnosis instead of dropping them or accepting them as clean.
 
 ## EpisodeBundle
@@ -94,6 +96,8 @@ For annotations, payload requires:
 
 Every bounded interval obeys `0 <= start_s < end_s <= duration_s`. Unknown duration blocks timed approval until the interval can be bounded. Creation is unreviewed. Changes to content, interval, audio, semantic binding, phase, meaning, or outcome force the new revision to unreviewed. A separate subsequent save may approve unchanged content with a nonempty reviewer.
 
+For instruction annotations only, a wording edit also increments the semantic instruction_revision for that instruction_id; pipeline owns this increment. Source bundle task text/revision is immutable. Approved manual paraphrases may therefore differ from the publisher's instruction, but retain the same task/source reference. Harness binding compares prompt/semantic revision to the selected approved record, not by requiring equality with the original publisher wording.
+
 Finding-review payload: finding/report reference, decision (`accepted`, `needs_review`, `rejected`), author, note. Error-event payload: category, code, interval or point, evidence references, description, suspected cause separately, confirmation (`proposed`, `confirmed`, `rejected`, `inconclusive`), author, and optional recovery reference.
 
 Validation reports and harness runs are immutable evidence payloads; new runs use new record IDs. Do not overwrite them in place.
@@ -122,11 +126,22 @@ New record uses expected revision 0 and returns revision 1; updates require curr
 
 `put_audio` returns `media_id`, `content_type`, and `byte_length` after durable storage. Limit 25 MiB; empty/unsupported/oversized uploads fail. It does not invent a measured duration; optional recorder duration remains a separately declared observation.
 
+Accepted base MIME types: audio/webm, audio/ogg, audio/mp4, audio/wav; parameters such as codecs may be retained. Derive stored names from generated IDs, not client filenames. These checks validate allowed upload structure, not that speech content or duration has been independently verified.
+
 Export purposes initially supported: `annotation_only`, `failure_analysis`. `robot_action_candidate` returns an eligibility report with explicit unmet requirements, **not a fabricated native dataset**.
 
-Export result: `schema_version`, `export_id`, `purpose`, `episode_key`, `included_records` (exact IDs/revisions), `excluded_records` (IDs/reasons), `source_ref`, `asset_refs`, `limitations`, `eligibility`, and `manifest_path` (local service use only).
+Export result: `schema_version`, `export_id`, `purpose`, `episode_key`, `included_records` (exact IDs/revisions), `excluded_records` (IDs/reasons), `source_ref`, `asset_refs`, `limitations`, `eligibility`, `manifest_media_id`, and `manifest_path` (local service use only). Register the manifest as a generated workspace media asset so the UI can retrieve it through the media route.
 
-`preview_export` has the same selection/eligibility fields but null ID/path and writes nothing. Annotation-only export includes approved annotation revisions, their permitted local audio references, and source references; does not copy third-party source footage. Failure-analysis export also includes relevant reviewed errors/evidence, with unknown/rejected states visible. Keep unreviewed/contradictory positive labels excluded with reasons.
+Exact nested shapes:
+
+- included_records: `[{kind,record_id,revision},...]`.
+- excluded_records: `[{kind,record_id,revision,reasons:[{code,message},...]},...]`.
+- source_ref: the bundle's source object, without local paths.
+- asset_refs: `[{media_id,role,availability},...]`, role is source_video/annotation_audio/manifest.
+- limitations: `[{code,message},...]`.
+- eligibility: `{status:"eligible"|"blocked"|"undecided",purpose,reasons:[{code,message},...],robot_action_candidate:false}`. First release never sets the final flag true; model-ready/native conversion is deferred.
+
+`preview_export` has the same selection/eligibility fields but null export ID/manifest references and writes nothing. Annotation-only export includes approved annotation revisions, their permitted local audio references, and source references; does not copy third-party source footage. Failure-analysis export also includes relevant reviewed errors/evidence, with unknown/rejected states visible. Keep unreviewed/contradictory positive labels excluded with reasons.
 
 Domain failures use built-in `ValueError` with first argument a dict: `code`, `message`, `details`. Codes include `not_found`, `invalid_record`, `revision_conflict`, `unsupported_version`, `unsafe_path`, `unsupported_media`, `payload_too_large`, `unavailable`, `unsupported_export`. This avoids needing a sibling's exception class during parallel work.
 
@@ -142,11 +157,15 @@ No filesystem access, source loading, source mutation, network, or UI import in 
 
 Default config: required checks `schema`, `finite`, `timing`; `gap_factor=1.5`; physical checks disabled. Config may supply a `run_id`; otherwise derive a stable ID from canonical input/config without including wall-clock timing.
 
+Canonical hashing must normalize invalid direct-call tokens deterministically before hashing so NaN/inf diagnosis does not crash during run-ID generation. Do not mutate the input. With no numeric streams, finite/timing are skipped and default aggregate is incomplete; with a declared present but empty stream, schema reports the defect. One sample cannot establish timing; four valid samples can, without any minimum one-second rule.
+
 Return `schema_version`, `run_id`, `episode_key`, `integrity_status`, `outcome`, `training_eligibility`, `checks`. Always `training_eligibility="undecided"` in this release.
 
 Each check entry: `check_id`, `required`, `state` (`evaluated`, `skipped`, `error`), `severity` (`pass`, `warn`, `fail`, or null), `reason`, `metrics`, and `findings`.
 
 Each finding: `code`, `message`, `stream` (string/null), `sample_ids`, `interval` (object/null), `measured`, `threshold`. Use JSON-finite values/null.
+
+Include `unit` (string/null) when a measurement/threshold is numeric. Metrics are named JSON-finite quantities with units in their keys or values, not unlabeled angular values shared with the gripper.
 
 Aggregate: any evaluated fail → fail; otherwise evaluated warning → warn; otherwise a required skipped/error check → incomplete; otherwise pass. Always expose coverage/errors separately. Never infer successful task outcome.
 
@@ -170,7 +189,15 @@ Return: `schema_version`, `run_id`, `episode_key` (or null), `mode="mock"`, `ins
 
 `plan` follows `rebot.task-plan/0.1`; no scene grounding means `needs_grounding`, no generated coordinates. First release supports a small **declared deterministic template adapter**, not general LLM inference.
 
+Set plan request_id to request.run_id, plan_id to `<run_id>-plan`, plan_revision to 1, and producer_ref to `{kind:"deterministic_template",revision:"template-v1"}`. Preserve original_prompt. Plan instruction_ref contains the semantic instruction_id/instruction_revision or null; the run's full instruction_ref additionally preserves the annotation record ID/revision.
+
 Explicit fixture_action_profile may define names, units, bounds, values, and separate gripper. It is only for rejection tests/mock output; absent means no mock action, not an invented zero vector. Mock output can never become expert supervision or authorize execution.
+
+Exact profile keys: `fixture=true`, `representation="joint_position"`, `names`, `units` (`rad` or `deg` per joint), `bounds` (list of `[lower,upper]`), `values`, and `gripper` (`kind="gap"`, `unit="m"`, `value`, `bounds=[lower,upper]`). The profile example in the shared fixture is an opt-in test input, not attached to the default harness request.
+
+`action_validation` is `{state:"skipped"|"valid"|"rejected", reasons:[{code,message},...]}`. Well-formed requests with invalid scientific action values return a rejected mock run, not a guessed/corrected action. Malformed envelopes use the domain error shape.
+
+For a valid explicitly supplied profile, mock_action is a deep copy of that fixture profile. For skipped/rejected profiles it is null. Never include NaN/inf in output evidence to explain an invalid action; name its field and reason instead.
 
 Use the same ValueError error shape for malformed envelopes. Unsupported/ambiguous prompt or absent grounding yields a valid blocked run rather than an exception or guessed motion.
 
@@ -191,7 +218,7 @@ Routes:
 - `POST /api/episodes/{key}/exports` with `{purpose}` → result.
 - `POST /api/episodes/{key}/harness` with request dict → harness run, persisted as immutable harness_run.
 
-Plain successful response = boundary result, no extra success envelope. Error response = `{error:{code,message,details}}`.
+Plain successful response = boundary result, no extra success envelope. Do not JSON-expose resolved filesystem paths: set export `manifest_path` to null in HTTP responses and use manifest_media_id for retrieval. Error response = `{error:{code,message,details}}`.
 
 HTTP mapping: not_found 404; revision_conflict 409; payload_too_large 413; unsafe_path 403; unavailable 503; other malformed/unsupported inputs 422. Unexpected errors return sanitized 500 while logging details locally.
 

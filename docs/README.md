@@ -4,10 +4,12 @@ These documents define the implementation and handoff; they do not claim the pro
 
 ## Start here
 
-1. [Architecture](architecture.md): scope, four components, and team boundaries.
-2. [Progress](planning/progress.md): immediate build order, acceptance gates, blockers, and run log.
-3. [Data contract](data/data-contract.md): common episode, finding, annotation, and run records.
-4. [Implementation stories](planning/roadmap.md): code-review findings, R00–R17 priorities/dependencies, acceptance tests, and release gates. Start here before assigning implementation work.
+1. [Four parallel milestones](milestones/README.md): authoritative worker assignments and copyable launch prompt.
+2. [Frozen parallel boundary](data/parallel-contract.md) and [fixture](data/parallel-v1.fixture.json): exact signatures/JSON shared by all workers.
+3. [Commit plan](planning/commit-plan.md): shared baseline, separate worker branches, integration order.
+4. [Progress](planning/progress.md): actual completion/evidence.
+
+Give each implementation agent its one milestone and required shared reading, not the entire historical design archive. The [architecture](architecture.md), conceptual contracts, and [story catalog](planning/roadmap.md) remain background.
 
 ## Layout
 
@@ -16,6 +18,8 @@ docs/
   README.md
   architecture.md
   data/
+    parallel-contract.md
+    parallel-v1.fixture.json
     data-contract.md
     task-interface-contract.md
     lerobot-interface-contract.md
@@ -29,12 +33,19 @@ docs/
     error-analysis.md
     training-export.md
     vla-harness.md
+  milestones/
+    README.md
+    milestone-1-data-pipeline.md
+    milestone-2-episode-review.md
+    milestone-3-validation-harness.md
+    milestone-4-vla-harness.md
   planning/
     progress.md
     roadmap.md
     demo-and-evidence.md
     design-decisions.md
     team-handoffs.md
+    commit-plan.md
 ```
 
 ## Shared contracts and source context
@@ -48,12 +59,12 @@ docs/
 
 ## Components
 
-Implementation areas, each with a local specification:
+Exactly four authoritative implementation milestones:
 
-- [Data pipeline](../01_data_pipeline/SPEC.md): adapters, record storage, and export; upstream collector handoff.
-- [Episode review workbench](../02_episode_review/SPEC.md): video/traces, manual text/audio labels, and task-error review together.
-- [Recording validation](../03_validation_harness/SPEC.md): preserve existing checker and extend its validation harness.
-- [VLA/language harness](../04_vla_harness/SPEC.md): offline/mock testing and future task decomposition.
+- [Milestone 1 — Data pipeline](milestones/milestone-1-data-pipeline.md): adapters, workspace, export, collector handoff.
+- [Milestone 2 — Episode review](milestones/milestone-2-episode-review.md): local API/UI, manual labels/audio/error review.
+- [Milestone 3 — Validation harness](milestones/milestone-3-validation-harness.md): pure checks, fault tests, legacy bridge.
+- [Milestone 4 — VLA harness](milestones/milestone-4-vla-harness.md): task templates, approved bindings, mock actions.
 
 The following are detailed feature designs, not additional standalone applications:
 
@@ -64,7 +75,7 @@ The following are detailed feature designs, not additional standalone applicatio
 - [Training export and policy-team handoff](components/training-export.md)
 - [VLA harness and future language-to-motion stages](components/vla-harness.md)
 
-See the [ownership index](components/README.md). Local specs define implementation scope and acceptance; shared field semantics live only in the contracts. Framework-specific implementation is not claimed.
+See the [ownership index](components/README.md). Component-local SPEC.md files are navigation-only pointers, not separate implementation assignments. First-release exact interfaces live in the parallel boundary; conceptual contracts explain semantics.
 
 ## Planning
 
@@ -73,6 +84,7 @@ See the [ownership index](components/README.md). Local specs define implementati
 - [Demo and presentation evidence](planning/demo-and-evidence.md)
 - [Design choices to review with Jack](planning/design-decisions.md)
 - [Team scope and handoffs](planning/team-handoffs.md)
+- [Commit and merge plan](planning/commit-plan.md)
 
 ## Status vocabulary
 

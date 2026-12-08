@@ -1,10 +1,16 @@
 # Implementation roadmap and stories
 
+## Current implementation authority: exactly four parallel milestones
+
+The implementation assignments have been consolidated into [four milestone files](../milestones/README.md). Use those files plus the [frozen boundary](../data/parallel-contract.md)/[fixture](../data/parallel-v1.fixture.json) for four independent workers. The [commit plan](commit-plan.md) defines common baseline and integration.
+
+The R00–R17 catalog below retains code-review rationale, test cases, and future scope. It is **not eighteen separate assignments** or a requirement to implement serially before starting another worker. Runtime integration prerequisites still matter, but test doubles/fixtures remove development blocking. The four milestone specs supersede broader/deferred story scope.
+
 Implementation priorities below are based on code inspection and limited runtime probes at repository commit `8dc53ee6bdaa2e6b0270b46ce5725a35a55a3deb`. These are proposed work items, not completed features or team commitments. Existing January–April goals remain strategic context at the end.
 
 ## Recommendation: where to start
 
-Start with **R00 → R01 → R02**, then build one vertical slice:
+The original serial story recommendation was R00 → R01 → R02. For the current four-worker plan, freeze the shared boundary first, then start all four against it and integrate the vertical slice:
 
 Pinned episode → normalized records → honest basic validation → video review → manual label → save/reopen → annotation-only export.
 
@@ -107,7 +113,7 @@ Each story needs a named owner, code/config/input revisions, automated assertion
 
 Dependencies refer to story IDs. Proposed file names identify ownership, not files that already exist. No six-hour promise is made for the complete backlog.
 
-## Milestone A — Safe data and durable manual annotation
+## Story group A — Safe data and durable manual annotation
 
 ### R00 — Characterize the current executable baseline
 
@@ -155,7 +161,7 @@ Dependencies refer to story IDs. Proposed file names identify ownership, not fil
 - **Tests:** save/reload; stale revision rejected; interrupted write leaves old approved revision usable; missing audio is surfaced; path escape rejected; edited approval revoked; source hashes unchanged.
 - **Exit:** manually create a task instruction and one phase annotation, save them, close/reopen, and compare exact IDs/revisions.
 
-## Milestone B — Trustworthy checks and a usable text-labeling workbench
+## Story group B — Trustworthy checks and a usable text-labeling workbench
 
 ### R05 — Add schema/finite-value checks and explicit coverage
 
@@ -202,7 +208,7 @@ Dependencies refer to story IDs. Proposed file names identify ownership, not fil
 - **Tests:** export/re-import equality; changed source revision requires explicit rebinding; missing media/permission conditions disclosed; failure descriptions are not positive commands; video-only/mock targets cannot pass robot-action eligibility; source and derivatives stay in one split group.
 - **Exit / Gate B:** real episode → basic checks → visible review → saved approved text labels → reopened export works. No model or microphone is necessary for this gate.
 
-## Milestone C — Complete the accepted audio/error demo
+## Story group C — Complete the accepted audio/error demo
 
 ### R10 — Attach simple recorded audio to the same annotations
 
@@ -241,7 +247,7 @@ Dependencies refer to story IDs. Proposed file names identify ownership, not fil
 - **Tests:** equivalent degree/radian cases; normalized gripper excluded from angular thresholds; continuous/missing limits; stationary lag unknown; injected offset/lag separately detectable; gaps do not create derivative comparisons; held-out episodes do not set thresholds.
 - **Exit:** each enabled metric has source semantics and validated synthetic ground truth. No profile means skipped, not guessed.
 
-## Milestone D — Language/model foundation after the data path works
+## Story group D — Language/model foundation
 
 ### R14 — Validate a mock task plan and policy interface
 
@@ -292,19 +298,19 @@ Offline unit/integration fixtures should be independently generated, tiny, deter
 
 ## Dependency order and parallel implementation
 
-First reviewable batch: **R00 + R01**, then **R02**. R03 (media), R04 (store), and R05 (preflight) can proceed independently once R01's fields/time/IDs are frozen.
+Current dispatch: freeze the parallel boundary/fixture, then all four milestone workers start from one commit. One owns pipeline/store/adapters, one UI/composition, one pure checker/legacy bridge, one pure task/mock harness. Each tests independently and never edits siblings/shared files.
 
 Gate B path: R02/R03/R05 → R07 → R08, with R04 underneath; R06 + R08 + R04 → R09.
 
 Full accepted demo adds R10 and R11, then R17. Request Janhavi's collector sample during R01, but do not block public-data work waiting for it.
 
-Assign one owner to shared records and one integrator to end-to-end acceptance. Give separate agents non-overlapping adapter/store/checker/UI paths only after the records are frozen; require actual contract fixtures in their handoffs. Do not merge four incompatible “working” branches and hope to reconcile IDs later.
+Assign one integrator to shared contracts/root dependencies/end-to-end acceptance. The first-release exact dictionary shapes are frozen before workers start; no worker waits for another's classes. Do not merge incompatible “working” branches and hope to reconcile IDs later.
 
 ### Cut order when time is constrained
 
 Defer R16/R15, advanced R13 metrics, R14, and real R12 pilot integration before sacrificing save/reopen correctness, honest preflight coverage, or the backup demo. Preserve manual text even if microphone recording has a device blocker. Do not expand into model training or a second UI stack to compensate for a broken first source.
 
-## Strategic semester milestones
+## Strategic semester outlook (future work, not extra implementation milestones)
 
 ### Presentation delivery
 

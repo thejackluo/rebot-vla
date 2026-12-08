@@ -22,13 +22,23 @@ The supplied arm snapshot and local recorder checkout remain untouched. `theAuto
 
 ## Where implementation starts
 
-Use the [story roadmap](roadmap.md) as the authoritative dependency/acceptance backlog. Begin R00 (automated characterization) → R01 (narrow shared records) → R02 (one real episode); then parallelize media/store/basic validation behind the frozen record boundary.
+Use [the four milestone assignments](../milestones/README.md) and [frozen boundary](../data/parallel-contract.md) as the implementation authority. Freeze one shared baseline, then launch four isolated worker branches against the fixture. The [story roadmap](roadmap.md) is supporting code-review/history/future context.
 
-The code-review pass reproduced the fixture CLI and exposed edge-case defects, but no implementation story is complete merely because an ad-hoc probe ran. Gates below remain high-level summaries; story acceptance tests govern completion.
+The code-review pass reproduced the fixture CLI and exposed edge-case defects, but no implementation is complete merely because an ad-hoc probe ran. Gates below remain high-level summaries; milestone acceptance tests and the final composition gate govern completion.
+
+### Four-worker status
+
+- [ ] Milestone 1: pipeline/adapters/workspace/export independently tested.
+- [ ] Milestone 2: local API/UI/manual labels/audio independently tested.
+- [ ] Milestone 3: pure validation/defect harness/legacy bridge tested.
+- [ ] Milestone 4: task templates/binding/mock actions independently tested.
+- [ ] Integrated release acceptance (not a fifth milestone).
+
+Canonical assignments live under [`docs/milestones/`](../milestones/README.md), named milestone-N-component-name.md. Numbered folders own code; local SPEC.md files are pointers. No workers have been launched by this documentation pass.
 
 ## Build order and gates
 
-### G0 — Freeze one public episode and shared interfaces
+### G0 — Freeze shared interfaces and validate one public episode
 
 - [x] Select `sreetz-nv/so101_real_manual`; verify card and schema metadata at a pinned revision.
 - [ ] Confirm permitted demo use and redistribution conditions.
@@ -123,6 +133,17 @@ Assign one owner to shared schema files and one owner to the reviewer shell. Use
 - Speaking allocation unknown → confirm before editing the group deck.
 
 ## Session log
+
+### Four parallel milestone dispatch specification
+
+- Consolidated implementation authority into exactly four `docs/milestones/milestone-N-component-name.md` files, based on the original component specs.
+- Component-local SPEC.md files are now navigation-only. Numbered folders contain normal Python package names when implemented.
+- Added frozen `rebot.parallel/1` method/wire/HTTP boundaries and a shared synthetic fixture so four workers can start independently without changing shared files.
+- Fixed first-release stack/scope, read sets, file ownership, tests, handoff requirements, and an integrator-only composition gate.
+- Added a proposed commit plan; no commits, worktrees, models, or implementation agents were launched.
+- Documentation checks: links/whitespace across 32 Markdown files, exactly four milestone files, JSON parsing, and fixture channel/time/annotation/mock-profile consistency passed.
+- No application, model, media playback, or microphone implementation was tested in this pass.
+- Next action: review/freeze the common baseline, then give each isolated worker its milestone file and shared reading.
 
 ### Initial documentation pass
 

@@ -19,6 +19,8 @@ Use the [progress tracker](docs/planning/progress.md) for implementation and evi
 
 ## Four connected components
 
+Implementation agents should start at [docs/milestones/README.md](docs/milestones/README.md). There are exactly four parallel milestone files with fixed boundaries/tests; the local SPEC.md files below are pointers only. See the [proposed commit plan](docs/planning/commit-plan.md) before launching four worktrees.
+
 1. **[`01_data_pipeline/`](01_data_pipeline/SPEC.md):** public-data adapters, future collector integration, shared records, persistence, and exports.
 2. **[`02_episode_review/`](02_episode_review/SPEC.md):** one workbench combining video/traces, manual text labels, audio recording, and human error review.
 3. **[`03_validation_harness/`](03_validation_harness/SPEC.md):** existing checks plus the proposed isolated-defect validation harness and reports.
@@ -69,6 +71,9 @@ The generated data is **synthetic joint signals**, not a physics-based pick-and-
 
 ## Documentation
 
+- [Four parallel implementation milestones](docs/milestones/README.md)
+- [Frozen shared interface and fixture](docs/data/parallel-contract.md)
+- [Commit and integration plan](docs/planning/commit-plan.md)
 - [Documentation index](docs/README.md)
 - [Architecture and scope](docs/architecture.md)
 - [Shared data contract](docs/data/data-contract.md)

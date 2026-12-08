@@ -77,9 +77,11 @@ Proposed deployment: a local browser interface for review/recording and a small 
 
 Keep dataset adapters, validation, annotation storage, and exports usable independently of UI state. The browser renders records and captures user actions; it must not modify raw files or directly control the robot. A single shared record layer prevents separate components from inventing incompatible IDs/time conventions.
 
-Choose and document the implementation framework with Jack, check current dependency documentation, and pin a tested environment before building. Do not require the robot's software stack to open a recorded episode. See [open design decisions](planning/design-decisions.md).
+The parallel release assignments now specify one local FastAPI/Uvicorn + vanilla-browser stack rather than leaving each worker to choose a framework. Verify/pin tested versions during implementation; changing this decision requires integrator review. Do not require the robot's software stack to open a recorded episode. See [open design decisions](planning/design-decisions.md).
 
-Implementation order is now defined by the [source-reviewed story roadmap](planning/roadmap.md): characterize current behavior, freeze narrow records, open one real episode, persist labels, and connect basic checks/UI/export before optional audio/model extensions. No broad checker refactor or ROS integration is required to establish that first vertical slice.
+Implementation authority is now [four parallel milestone files](milestones/README.md) and the [frozen boundary](data/parallel-contract.md). Workers can start independently against fixture dictionaries and injected test doubles. Real composition still needs source/media/store/checker readiness; integration is a release gate, not a fifth milestone. The older story roadmap remains supporting rationale.
+
+The first-release application stack is fixed for these assignments: Python services and a FastAPI/Uvicorn local composition layer with vanilla browser UI. This is a specification choice, not a claim that dependencies or an application have been installed. Numbered ownership roots contain normal importable package names.
 
 ## Shared invariants
 

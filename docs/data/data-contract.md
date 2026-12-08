@@ -2,6 +2,8 @@
 
 Status: proposed application contract, version `0.2`. Not an implemented schema, an official dataset specification, or an agreed lab recorder format. This revision extends `0.1` with action segments, error events, purpose-specific exports, and future task-plan records; consumers must explicitly declare supported revisions.
 
+For the four parallel first-release assignments, use the exact [rebot.parallel/1 boundary](parallel-contract.md) and [fixture](parallel-v1.fixture.json). This document supplies conceptual semantics; it is not a second set of implementation field names or a requirement to implement all future records immediately.
+
 ## Boundary
 
 The first adapter supports one selected public dataset revision after schema inspection. Preserve that dataset's native files. Normalize references and channel descriptions into an internal episode bundle; do not claim universal compatibility or convert unknown motor values to angles.

@@ -109,6 +109,15 @@
     "task_id": "task-vial-to-rack",
     "instruction_ref": {"record_id": "ann-instruction-1", "revision": 2, "instruction_id": "instruction-vial-1", "instruction_revision": 1}
   },
+  "fixture_action_profile_example": {
+    "fixture": true,
+    "representation": "joint_position",
+    "names": ["fixture_joint_1", "fixture_joint_2"],
+    "units": ["rad", "rad"],
+    "bounds": [[-1.0, 1.0], [-1.0, 1.0]],
+    "values": [0.1, 0.2],
+    "gripper": {"kind": "gap", "unit": "m", "value": 0.02, "bounds": [0.0, 0.09]}
+  },
   "expected": {
     "base_integrity_status": "pass",
     "base_outcome": "unknown",
