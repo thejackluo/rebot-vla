@@ -1,0 +1,12 @@
+# Joint limits for check_episodes.py --limits
+# Use this only if you don't want to point the script at the reBot URDF (--urdf).
+# Copy the real numbers from the reBot URDF: each <joint> has <limit lower="..." upper="...">.
+# Joint names must match the names in the dataset's meta/info.json.
+units: rad        # rad or deg (units of the numbers below)
+joints:
+  joint1: [-2.8, 2.8]
+  joint2: [0.0, 3.14]
+  # joint3: [lower, upper]
+  # joint4: [lower, upper]
+  # joint5: [lower, upper]
+  # joint6: [lower, upper]
