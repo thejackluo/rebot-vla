@@ -125,6 +125,19 @@ def _is_loopback_authority(authority: str) -> bool:
     return host in LOOPBACK_HOSTS
 
 
+def _check_request_host(request: Request) -> None:
+    """Reject requests whose Host header is not a loopback authority."""
+    host_header = request.headers.get("host", "")
+    host_name, _ = _host_without_port(host_header)
+    if host_name not in LOOPBACK_HOSTS:
+        raise ApiError(
+            "unsafe_origin",
+            "Requests are only accepted from a loopback host.",
+            {"host": host_header or None},
+            403,
+        )
+
+
 def _check_write_origin(request: Request) -> None:
     """Reject non-loopback Host and cross-origin state-changing requests."""
     host_header = request.headers.get("host", "")
@@ -750,9 +763,11 @@ def create_app(
 
     @app.middleware("http")
     async def loopback_write_guard(request: Request, call_next: Callable[[Request], Awaitable[Any]]):
-        if request.method not in {"GET", "HEAD", "OPTIONS"}:
+        if request.method != "OPTIONS":
             try:
-                _check_write_origin(request)
+                _check_request_host(request)
+                if request.method not in {"GET", "HEAD"}:
+                    _check_write_origin(request)
             except ApiError as exc:
                 return _json_response(exc.code, exc.message, exc.details, exc.status_code)
 

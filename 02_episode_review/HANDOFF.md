@@ -23,7 +23,7 @@ The launcher keeps loopback binding, loads sibling pipeline/validator/harness/fa
 ## Implemented
 
 - FastAPI app factory and all frozen episode, record, media, validation, export, and harness routes.
-- Loopback Host/Origin protection for writes; the Origin must match the request loopback host, scheme, and port.
+- Loopback Host enforcement on every non-OPTIONS request (closing DNS-rebinding reads); the Origin must match the request loopback host, scheme, and port on writes.
 - Registered-media reads with Range support and traversal rejection; multi-range responses have their boundary moved into `Content-Type` (Starlette 0.41.x writes it into `Content-Range`), and media responses set `X-Content-Type-Options: nosniff`.
 - Audio upload limits and MIME allowlist; uploaded/registered media types are reduced to header-safe values before being served.
 - Revision-aware record saves and 409 conflict handling; the generic record route refuses `validation_report` and `harness_run`, which are created only by their dedicated immutable endpoints.

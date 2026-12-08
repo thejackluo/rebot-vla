@@ -534,8 +534,16 @@ class ApiTestCase(unittest.TestCase):
                 "unsafe_origin",
             )
 
-        response = self.client.get("/api/episodes", headers={"Host": "evil.example"})
-        self.assertEqual(response.status_code, 200)
+        self.assert_error(
+            self.client.get("/api/episodes", headers={"Host": "evil.example"}),
+            403,
+            "unsafe_origin",
+        )
+        self.assert_error(
+            self.client.get("/static/app.js", headers={"Host": "evil.example"}),
+            403,
+            "unsafe_origin",
+        )
 
     def test_unexpected_errors_are_sanitized(self) -> None:
         class ExplodingPipeline(FakePipeline):
