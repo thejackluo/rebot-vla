@@ -2,9 +2,9 @@
 
 ## Parallel assignment: read this first
 
-Implement this milestone only. Required reading: this file, the [frozen boundary](../data/parallel-contract.md), and [shared fixture](../data/parallel-v1.fixture.json).
+Implement this milestone only. Required reading: this file, the [frozen boundary](../data/parallel-contract.md), [shared fixture](../data/parallel-v1.fixture.json), and normalized metadata in the [simulation contract](../data/simulation-interface-contract.md).
 
-Edit only `02_episode_review/**`. No sibling/shared/root/private edits; no other agents. Begin immediately against injected test doubles; do not wait for other workers or implement duplicate stores/checkers/harnesses.
+Edit only `02_episode_review/**`. No sibling/shared/root/private edits; no other agents. Begin immediately against injected doubles. After sibling merge, this same milestone owns real-service composition and final visual-demo acceptance. Do not implement duplicate stores/checkers/harnesses.
 
 This is one of exactly four parallel deliverables. First-release assignment/frozen boundary supersede broader rationale retained below.
 
@@ -22,23 +22,30 @@ FastAPI + Uvicorn local application; vanilla HTML/CSS/JavaScript. No React/npm b
     static/styles.css
   run.py
   run_tests.py
+  run_integration_tests.py
   requirements.txt
   tests/
     test_api.py
     test_composition.py
     browser-checklist.md
+  integration_tests/test_demo_pipeline.py
+  DEMO.md
   HANDOFF.md
 ```
 
-Implement `episode_review.app.create_app(pipeline, validator=None, harness=None)` and every frozen route/error shape. Test doubles belong only under tests; production never silently substitutes them.
+Implement `episode_review.app.create_app(pipeline, validator=None, harness=None, fault_runner=None)` and every frozen route/error shape. Test doubles belong only under tests; production never silently substitutes them.
 
-`run.py --sources <json> --workspace <dir> --port 8765` resolves known numbered sibling roots at composition time. Missing pipeline is a clear startup error. Missing validator/harness keeps review usable but returns 503 for those features. Do not import siblings just to run create_app's independent tests.
+`run.py --sources <json> --workspace <dir> --port 8765` resolves known numbered sibling roots at composition time. Missing pipeline is a clear startup error. Missing validator/harness/fault runner keeps development review usable but returns 503 for that feature.
+
+Add `--demo` for the complete actual-public-data path: fail startup if any required real service or source/media is missing. Never present missing modules or fixture-only output as the completed demo. Keep independent API tests free of sibling imports.
 
 Serve same-origin loopback. Check Host/Origin on writes, bound uploads, and resolve media IDs through pipeline rather than arbitrary browser filesystem paths.
 
 ### Screen/playback
 
-Provide episode/source/revision/population, one camera at a time, task text, named unit-aware traces, check coverage/findings, phase editor, optional recorder, reviewed errors, export preview, and a small optional mock-harness panel.
+Provide episode/source/revision/population, one camera at a time, task text, named unit-aware traces, recording check coverage/findings, phase editor, optional recorder, reviewed errors, export preview/reopening, controlled-fault results, and a mock-harness panel. All panels are required for the final composed demo; partial development mode may show explicit unavailable states.
+
+All ten public episodes must be selectable and individually labelable/checkable. Show per-episode saved/reviewed status. A Validate all action may sequentially call existing episode validation routes with distinct run IDs; display actual statuses/errors without freezing the UI or fabricating totals. This does not mean all ten must be manually annotated before the demo.
 
 Video media time = segment_start_s + episode time. Bound seeking/playback to this segment and stop at its end. Preserve episode time on camera switch only when mappings support it. Unknown precision is visible. Simple Canvas/SVG traces suffice; no extra plotting framework.
 
@@ -61,6 +68,9 @@ Manual text is the label; speech is post-hoc contextual media. No transcription/
 - Export preview shows revisions/exclusions/missing training requirements before saving.
 - Harness panel chooses an approved instruction revision, submits mock request, displays plan/blockers and mock mode. No robot controls.
 - Report/run record IDs derive from evidence IDs at expected revision 0; retries never overwrite prior evidence.
+- Controlled fault tests invoke the real fault_runner on deep copies and show expected-versus-observed results, eligible/skipped counts, and an explicit injected-copy badge. Never alter source recordings or claim public footage is corrupt merely because a controlled defect was detected.
+- Clearly separate recording checks from label validation: interval bounds, revision/approval, linked audio, and export eligibility come from pipeline validation, not automated semantic understanding of the action.
+- Source selection works for physical public, collector, video-only, and simulation exports. Show physical/simulation/synthetic badges and simulation engine/seed when supplied; never relabel an adapter fixture as a physics rollout.
 
 ## Independent acceptance and handoff
 
@@ -73,6 +83,51 @@ Browser checklist: exact episode bounds, camera switching, mixed-unit traces, te
 Use browser automation if available. API mocks do not establish target-machine decoding/microphone success; mark unrun browser/device checks pending. Do not commit personal audio or third-party footage.
 
 Deliver `02_episode_review/HANDOFF.md`: actual tests/skips, dependency versions, startup/config example, browser/device results, and limits.
+
+## Mandatory final composition: a visible end-to-end demo
+
+Independent tests make this milestone component-ready, not complete. After the other branches are merged, resume this same worker/assignment for the following stage. Its integration runner may import real siblings; it may not modify them. Root/shared fixes are requested from the integrator.
+
+Implement `run_integration_tests.py --sources <json> --workspace <new-disposable-dir> --evidence-dir <dir>` and `integration_tests/test_demo_pipeline.py`. Require actual public source configuration, real PipelineService, validate_episode, run_fault_suite, and run_harness; fail clearly rather than falling back to doubles. Do not overwrite a user's existing workspace.
+
+Required composed assertions:
+
+1. The pinned source lists ten episodes; a selected actual episode has both camera registrations, expected six named state/action channels, mixed-unit metadata, and publisher task text.
+2. Both media IDs resolve/serve actual bytes and seeking works. Browser playback still requires the manual check below.
+3. Real checker reports all required/unsupported checks, unknown outcomes honestly, and actual sample references. No old keep_for_training auto-approval.
+4. Create an instruction and a clearly labeled integration-test note, save/approve/reload through actual HTTP/store boundaries, edit and require reapproval, reject an invalid interval and stale revision.
+5. Real fault suite detects three eligible injected cases on independent copies with source unchanged; no hardcoded test counts.
+6. Real mock harness consumes the exact approved instruction revision, returns the actual plan and needs_grounding, execution_allowed=false.
+7. Export includes exact annotation revisions plus associated report/run evidence; reopen by export ID and verify archived content, even after an active annotation changes. HTTP cannot expose raw local paths.
+8. Invalid/missing-source/service paths fail visibly; original source hashes stay unchanged.
+
+The automated note is test content, not ground-truth action annotation. In the visual walkthrough, a human selects and labels an actually observed interval.
+
+### Presentation walkthrough to deliver
+
+In a single local application:
+
+1. Open the public dataset and show its source/revision, episode list, wrist/external footage, and joint traces.
+2. Run episode checks and inspect measured findings and unsupported checks.
+3. Select a real action interval, type a label/phase, optionally record/listen to speech, save and approve.
+4. Refresh/restart and show the same saved records.
+5. Run controlled faults; show genuine defect detections and the unchanged original.
+6. Select the approved task instruction; show the returned mock subgoal plan and explicit no-execution blocker.
+7. Preview/export, reopen the saved manifest/annotations/evidence in the UI, and download shareable annotation/report JSON.
+
+Write `02_episode_review/DEMO.md` with exact preparation/launch commands, this walkthrough, expected screens, troubleshooting, real acceptance results, and a short backup recording/screenshot location. Prefetched media enables offline presentation.
+
+Future launch command after Milestone 1 preparation:
+
+`python 02_episode_review/run.py --sources local_data/demo-sources.json --workspace local_results/demo_workspace --demo`
+
+This command must work when implementation is complete; it is not implemented by this specification.
+
+### Final done rule
+
+Full milestone completion requires actual-service assertions plus observed browser playback of the selected public episode, manual label persistence/export/reopening, actual recording/listening capability tested on the target machine, and visible real-checker/controlled-fault/mock-plan results. Record a backup demonstration.
+
+Tests skipped because siblings, media, or microphone were unavailable are honest blockers, **not presentation-ready success**. The text-only path must still work when microphone permission is denied. Root dependencies/CI may be finalized by the integrator, but composing the demonstrable application belongs to this milestone.
 
 ## Original component requirements and rationale
 

@@ -2,7 +2,7 @@
 
 ## Parallel assignment: read this first
 
-Implement this milestone only. Required reading: this file, the [frozen boundary](../data/parallel-contract.md), [shared fixture](../data/parallel-v1.fixture.json), and [dataset profile](../data/dataset-profile.md). Older notes are rationale, not additional scope.
+Implement this milestone only. Required reading: this file, the [frozen boundary](../data/parallel-contract.md), [shared fixture](../data/parallel-v1.fixture.json), [dataset profile](../data/dataset-profile.md), and [simulation input contract](../data/simulation-interface-contract.md). Older notes are rationale, not additional scope.
 
 Edit only `01_data_pipeline/**`. No sibling/shared/root/private-source edits; no other agents. Report interface-change requests to the integrator. Start against shared JSON without importing/waiting for other milestone implementations.
 
@@ -22,20 +22,23 @@ This is one of exactly four parallel deliverables, not a sequential phase. The f
       __init__.py
       lerobot_v3.py
       collector_csv.py
+      simulation_export.py
       fixture.py
       video_only.py
   run.py
   run_tests.py
+  DEMO_INPUT.md
   tests/test_*.py
   HANDOFF.md
 ```
 
-Implement `data_pipeline.service.PipelineService` with all eight frozen methods/signatures. Internal helpers may vary; public names/shapes may not. Use plain dictionaries, existing Parquet dependencies, and standard-library storage. No database server, web framework, Torch, or training package.
+Implement `data_pipeline.service.PipelineService` with all nine frozen methods/signatures, including reopen_export. Internal helpers may vary; public names/shapes may not. Use plain dictionaries, existing Parquet dependencies, and standard-library storage. No database server, web framework, Torch, or training package.
 
 ### Adapter requirements
 
 - Native v3: actual task/episode tables and path templates; requested shards/rows only; preserve source order/references, exact units, and unknown semantics.
 - Collector CSV: configured metadata/leader/target/feedback files without ROS. Preserve clocks as integer strings, mapping/calibration/counts and absent fields. Use declared receiver elapsed_seconds unless source-clock alignment is verified; never row-number joins.
+- Simulation: native LeRobot with simulation population, plus the direct [simulation export adapter](../data/simulation-interface-contract.md). Preserve engine/model/controller/seed/reset/outcome evidence and per-stream simulation clocks/rates. No simulator installation or new physics environment required.
 - Explicit fixture: registered directory with `episode.json` in frozen shape and optional `media-map.json` (ID → root-relative file). Never silently substitute fixtures for production.
 - Video-only: registered media map/descriptor with known task/duration/camera metadata. Unknown duration stays unknown and blocks timed approval; no fabricated robot streams.
 
@@ -61,8 +64,21 @@ Add export-reopen/rebind support in `exports.py`. Different source revision must
 
 - `inspect --sources <json> --workspace <dir>`
 - `export --sources <json> --workspace <dir> --episode <key> --purpose <purpose>`
+- `prepare-demo --data-root <dir> --sources-out <json>` — prepare/verify the actual pinned public dataset and write its source registration.
 
 Sources file is `{sources:[registration,...]}` per frozen boundary. Return structured results/errors. These are future commands to implement, not existing tools.
+
+## Mandatory visual-demo input handoff
+
+The complete four-milestone result must use actual public footage, not only shared protocol fixtures. `prepare-demo` supports an already-downloaded local dataset or an explicit pinned public download/verification. Respect access/use conditions; never commit or redistribute source media automatically.
+
+Prepare all ten episode metadata entries and their required data/video shards locally; record revision/hashes and verify both camera assets exist. No network should be needed at presentation time after preparation.
+
+Write `01_data_pipeline/DEMO_INPUT.md` with exact preparation command, source-config example, pinned revision, actual inspection result, media limitations, and the Milestone 2 launch command. Paths/data stay local.
+
+If native AV1 cannot play on the presentation machine, provide or coordinate a documented derived playback asset/time mapping, retaining original hashes. Never replace it with random/synthetic footage or silently change timing.
+
+Public-data/media blockers can be reported, but then the component is independently implemented, not public-demo ready. A synthetic pass does not satisfy this handoff.
 
 ## Independent acceptance and handoff
 
@@ -78,8 +94,9 @@ Run `python 01_data_pipeline/run_tests.py`. Generate tiny permitted fixtures und
 8. Escaping paths and empty/unsupported/oversized audio fail before registration.
 9. Preview/export/reopen preserve selection, exclusion reasons, and exact source binding.
 10. Explicit fixture registration loads the shared bundle's shape unchanged.
+11. Direct/native simulation inputs preserve distinct populations, engine/seed/model/outcome evidence and heterogeneous rates; fixture-only exports cannot be mislabeled physics runs.
 
-Deliver `01_data_pipeline/HANDOFF.md`: files, exact imports/signatures, real test results/skips, config/command examples, source smoke status, and limits. Offline tests establish implementation behavior; advertising real SO-101 compatibility additionally requires an actual pinned-source smoke test. Blocked access/media/permission is a limitation, not a synthetic pass.
+Deliver `01_data_pipeline/HANDOFF.md`: files, exact imports/signatures, tests/skips, source commands/results, and limits. Offline tests establish independent implementation. Final milestone completion additionally requires the actual public-data handoff above. Blocked access/media/permission is a limitation, not a synthetic pass.
 
 ## Original component requirements and rationale
 
