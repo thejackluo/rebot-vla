@@ -32,6 +32,8 @@
         <dl id="episode-meta"></dl>
         <h3>Capabilities &amp; quality</h3>
         <dl id="capabilities-meta"></dl>
+        <h3>Simulation provenance</h3>
+        <dl id="simulation-meta"></dl>
       </section>
     </aside>
 
@@ -80,6 +82,15 @@
           <button id="approve-instruction" type="button" class="secondary">Approve unchanged</button>
           <label class="inline">Reviewer <input id="instruction-reviewer" placeholder="required to approve"></label>
         </div>
+        <div class="grid two">
+          <label>Project task ID
+            <input id="project-task-id" placeholder="required when publisher task_id is null">
+          </label>
+          <label>Project instruction ID
+            <input id="project-instruction-id" placeholder="required for harness binding">
+          </label>
+        </div>
+        <div id="identity-note" class="hint">Project identity is used by instruction/label records and mock-harness binding when the publisher exposes no semantic IDs.</div>
         <div id="instruction-state" class="hint">No instruction loaded.</div>
       </section>
 
@@ -132,6 +143,10 @@
           <label class="inline">Reviewer <input id="label-reviewer" placeholder="required to approve"></label>
         </div>
         <div id="label-state" class="hint">No timed label selected.</div>
+        <div class="validity-box">
+          <h4>Label validity (pipeline-enforced)</h4>
+          <div id="label-validity" class="list"></div>
+        </div>
       </section>
 
       <section class="audio-recorder">
@@ -153,7 +168,8 @@
     </section>
 
     <section class="panel review-panel">
-      <h2>Checks, findings, and task errors</h2>
+      <h2>Recording checks, findings, and task errors</h2>
+      <p class="hint">These are recording checks, not semantic validation of label meaning. Label validity is shown in the editor.</p>
       <div class="row wrap">
         <button id="run-validation" type="button">Run validation</button>
         <label class="inline grow">Config JSON (optional)
@@ -163,6 +179,21 @@
       <div id="validation-status" class="hint">No validation run in this session.</div>
       <div id="validation-summary" class="summary"></div>
       <div id="finding-list" class="list"></div>
+
+      <section class="fault-panel">
+        <h3>Controlled fault tests <span id="fault-injected-badge" class="badge badge-warn hidden">injected copies only</span></h3>
+        <p class="hint">Runs the real fault suite on independent deep copies. A detection does not mean the public recording is corrupt; source files are not modified.</p>
+        <div class="row wrap">
+          <label class="inline grow">Config JSON (optional)
+            <input id="fault-config" placeholder='{"run_id":"controlled-faults-1"}'>
+          </label>
+          <button id="run-faults" type="button">Run controlled faults</button>
+          <button id="download-faults" type="button" class="secondary" disabled>Download evidence JSON</button>
+        </div>
+        <div id="fault-status" class="hint">No controlled fault run in this session.</div>
+        <div id="fault-summary" class="summary"></div>
+        <div id="fault-cases" class="list"></div>
+      </section>
 
       <form id="finding-review-form" class="subform hidden">
         <h3>Review selected finding</h3>
@@ -232,6 +263,24 @@
       </div>
       <div id="export-status" class="hint">Preview before saving. Export never claims training readiness.</div>
       <div id="export-result" class="summary"></div>
+
+      <section class="export-reopen">
+        <h3>Reopen archived export</h3>
+        <p class="hint">Reopens the manifest and exact archived record revisions by export ID. Active annotations may have moved on; the archived packet does not.</p>
+        <div class="row wrap">
+          <label class="inline grow">Export ID
+            <input id="export-id-input" list="export-id-options" placeholder="export-...">
+            <datalist id="export-id-options"></datalist>
+          </label>
+          <button id="reopen-export" type="button">Reopen</button>
+        </div>
+        <div id="reopen-status" class="hint">No archived export reopened in this session.</div>
+        <div id="reopen-result" class="summary"></div>
+        <div class="row wrap">
+          <button id="download-reopen-manifest" type="button" class="secondary" disabled>Download manifest JSON</button>
+          <button id="download-reopen-records" type="button" class="secondary" disabled>Download archived annotations/reports JSON</button>
+        </div>
+      </section>
     </section>
 
     <section class="panel harness-panel">
@@ -242,6 +291,7 @@
         </label>
         <button id="run-harness" type="button">Submit mock request</button>
       </div>
+      <div id="harness-identity-note" class="hint"></div>
       <div id="harness-status" class="hint">Mock mode only. No robot controls or execution are exposed.</div>
       <div id="harness-result" class="summary"></div>
     </section>

@@ -253,3 +253,24 @@ canvas { width: 100%; height: 16rem; background: #0c1219; border: 1px solid var(
   padding: 1rem;
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
 }
+
+.validity-box {
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  padding: 0.5rem 0.6rem;
+  margin-top: 0.6rem;
+}
+.validity-box h4 {
+  margin: 0.1rem 0 0.35rem;
+  font-size: 0.86rem;
+}
+.fault-panel,
+.export-reopen {
+  border-top: 1px solid var(--line);
+  margin-top: 0.9rem;
+  padding-top: 0.4rem;
+}
+.fault-panel .list-item.detected { border-left: 3px solid var(--good); }
+.fault-panel .list-item.missed { border-left: 3px solid var(--bad); }
+.fault-panel .list-item.skipped { border-left: 3px solid var(--warn); }
+.fault-panel .list-item.error { border-left: 3px solid var(--muted); }

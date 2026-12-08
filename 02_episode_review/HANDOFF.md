@@ -8,27 +8,33 @@ Milestone 2 implements the injected FastAPI/vanilla-JS episode review workbench 
 
 ```python
 from episode_review.app import create_app
-app = create_app(pipeline, validator=None, harness=None)
+app = create_app(pipeline, validator=None, harness=None, fault_runner=None)
 ```
 
 Production composition:
 
 ```powershell
 C:\miniconda3\python.exe 02_episode_review/run.py --sources <sources.json> --workspace <dir> --port 8765
+C:\miniconda3\python.exe 02_episode_review/run.py --sources <sources.json> --workspace <dir> --demo
 ```
 
-The launcher keeps loopback binding, loads sibling pipeline/validator/harness implementations only in production composition, and reports unavailable sibling features instead of substituting test doubles. It verifies each imported module resolves inside its assigned milestone root, so a stale module from another worktree cannot be composed silently.
+The launcher keeps loopback binding, loads sibling pipeline/validator/harness/fault-runner implementations only in production composition, and reports unavailable sibling features instead of substituting test doubles. It verifies each imported module resolves inside its assigned milestone root, so a stale module from another worktree cannot be composed silently. `--demo` additionally requires a physical source with both camera media and every real service; otherwise startup fails with an actionable message.
 
 ## Implemented
 
 - FastAPI app factory and all frozen episode, record, media, validation, export, and harness routes.
 - Loopback Host/Origin protection for writes; the Origin must match the request loopback host, scheme, and port.
-- Registered-media reads with Range support and traversal rejection.
-- Audio upload limits and MIME allowlist.
+- Registered-media reads with Range support and traversal rejection; multi-range responses have their boundary moved into `Content-Type` (Starlette 0.41.x writes it into `Content-Range`), and media responses set `X-Content-Type-Options: nosniff`.
+- Audio upload limits and MIME allowlist; uploaded/registered media types are reduced to header-safe values before being served.
 - Revision-aware record saves and 409 conflict handling; the generic record route refuses `validation_report` and `harness_run`, which are created only by their dedicated immutable endpoints.
-- Immutable validation/harness record persistence through pipeline interfaces.
+- Immutable validation/harness record persistence through pipeline interfaces; checker and harness results are shape-checked (schema fields, finite JSON, exact episode/run binding, mock-only, `execution_allowed=false`) before persistence, so malformed results fail explicitly instead of being stored.
+- JSON write bodies are bounded to 4 MiB, must be UTF-8 objects, and reject the non-standard `NaN`/`Infinity` literals that Python's JSON parser otherwise accepts.
+- Export responses recursively null `manifest_path` at any nesting depth, so resolved filesystem paths cannot leak through nested or future fields.
 - Audio uploads are preflighted against the declared body size, then bounded to 25 MiB and the MIME allowlist.
-- Vanilla HTML/CSS/JS workbench with episode/camera navigation, named trace canvas, labels, audio lifecycle, finding review, error events, export preview, and mock-harness panel.
+- Vanilla HTML/CSS/JS workbench with episode/camera navigation, named trace canvas, labels, audio lifecycle, finding review, error events, export preview/reopening, controlled-fault panel, and mock-harness panel.
+- `POST /api/episodes/{key}/fault-tests` calls the injected real `run_fault_suite` on deep copies and returns the controlled experiment; the UI labels it as injected-copy evidence and never claims the public footage is corrupt.
+- `GET /api/exports/{export_id}` reopens the archived export through `pipeline.reopen_export`, returning `{manifest, records, assets}` with nested local paths scrubbed; saved revisions remain visible after an active annotation changes.
+- The harness panel accepts a project task identity when publisher data exposes no semantic `task_id`, pre-filling from the approved annotation instead of refusing the request.
 - Playback is bounded to valid declared segment/episode bounds, and native video controls are omitted so seeking cannot bypass the bound. Invalid/missing bounds disable playback.
 - Episode loads and validation/harness/export/record responses are generation-guarded so stale async results cannot replace a newer selection.
 - Starting a replacement recording snapshots the existing linked clip and restores it on permission denial, recorder failure, no captured data, or discard; saving is blocked while capture is active.
@@ -58,9 +64,11 @@ node --check 02_episode_review/episode_review/static/app.js
 python -m compileall -q 02_episode_review/episode_review 02_episode_review/run.py 02_episode_review/run_tests.py
 ```
 
-Actual result: **26 tests passed**, 0 failures, 0 errors, 0 skipped; JavaScript syntax and Python compilation checks passed.
+Actual result: **41 tests passed**, 0 failures, 0 errors, 0 skipped; JavaScript syntax and Python compilation checks passed.
 
-Coverage includes route shapes, stale revisions, interval validation, audio upload limits (including a chunked request with no usable Content-Length), range/media reads, exact Host/Origin guards, traversal, immutable evidence creation/update blocking, unavailable validator/harness, sanitized unexpected errors, composition root behavior, source wrappers, static UI assets, refusal to compose a module from the wrong worktree, clear startup failure for app construction, and a composed launcher + app smoke request.
+Coverage includes route shapes, stale revisions, interval validation, audio upload limits (including a chunked request with no usable Content-Length), range/media reads (open-ended, suffix, past-EOF, multi-range, malformed), non-finite/oversized JSON rejection, recursive export-path scrubbing, header-safe media types, checker/harness result-shape rejection, exact Host/Origin guards, traversal, immutable evidence creation/update blocking, unavailable validator/harness, sanitized unexpected errors, composition root behavior, source-registration validation, duplicate `sys.path` prevention, static UI element IDs, refusal to compose a module from the wrong worktree, clear startup failure for app construction, and a composed launcher + app smoke request.
+
+A read-only cross-check against the real Milestone 3 `validate_episode` (`rebot.validation/1`) and Milestone 4 `run_harness` outputs confirmed the new result-shape checks accept those exact contracts.
 
 ## Browser/device status
 
@@ -68,13 +76,39 @@ Automated API/static checks passed. The browser checklist exists at `02_episode_
 
 A read-only full cross-component smoke passed through this app with the real Milestone 1 `PipelineService`, Milestone 3 checker, and Milestone 4 harness, using the shared fixture in a temporary workspace. It exercised saved/approved instruction records, validation persistence, approved harness binding with a `needs_grounding` mock plan, annotation export preview, manifest export/retrieval, and byte-range media reads.
 
-The actual `run.py` launcher was then started from a temporary merged layout outside the repository (copies of all four components plus a fixture source). It served the UI and `/api/episodes`, ran the real checker, completed a standalone mock harness run with `execution_allowed=false`, produced an export preview with no exposed path, and served a 206 media range. This is launcher-level integration evidence, not a claim that the four branches have been merged on `main`.
+A read-only full cross-component smoke passed through this app with the real Milestone 1 `PipelineService`, Milestone 3 checker/fault suite, and Milestone 4 harness, using the shared fixture in a temporary workspace.
+
+## Real-service integration suite
+
+```powershell
+C:\miniconda3\python.exe 02_episode_review/run_integration_tests.py `
+  --sources <real-sources.json> --workspace <new-disposable-dir> --evidence-dir <dir>
+```
+
+Measured against the actual pinned SO-101 source
+(`sreetz-nv/so101_real_manual` at
+`975f14991f6d944f8ae418512998a66a0151e40a`) with the merged real services:
+
+```text
+Ran 6 integration tests: 0 failures, 0 errors, 0 skipped
+- ten episodes listed; both cameras resolve actual bytes; six named channels,
+  mixed units
+- save/approve/edit/reapprove and stale-revision rejection through the real store
+- real fault suite detects its injected cases with source hashes unchanged
+- harness binds the exact approved revision -> needs_grounding,
+  execution_allowed=false
+- export/reopen preserves exact archived revisions after an active edit
+- invalid/missing paths fail visibly
+```
+
+The launcher was also started with `--demo` against that source; startup
+preflight accepts the real services and both camera files. This does not
+establish target-browser playback or microphone behavior.
 
 ## Not implemented
 
-- A real pipeline was not introduced in this branch.
 - Actual microphone permission/MediaRecorder behavior was not exercised on a target browser/device.
-- Actual public-episode video playback was not exercised.
+- Actual public-episode video playback (AV1 decoding, seeking within the segment) was not exercised.
 - No transcription model, cloud service, ROS, model, or robot control was added.
 - No real browser screenshot/device evidence is claimed.
 
@@ -83,21 +117,3 @@ The actual `run.py` launcher was then started from a temporary merged layout out
 - Integrator provides a real pipeline implementation under `01_data_pipeline` and optionally real validator/harness objects.
 - Missing sibling implementations remain 503 features rather than fake success.
 - Worker scope stayed under `02_episode_review/**`.
-
-## One-click integration follow-up (December 8, 2026)
-
-The component was brought into the main checkout from M2 commit
-`2f74680345216b3904b2c9c6e365a85684fae31d`, without a merge or commit.
-The `scripts/` launchers now compose it with the actual pipeline, validator,
-and mock harness. Integration corrected undefined `updateDirtyUi` calls to
-the existing `renderDirtyUi`, changed task-error category `task_error` to the
-pipeline's `task`, and assigned a fresh validation run ID per UI click so
-repeated checks do not conflict with immutable evidence.
-
-Fresh-environment review tests: 26 passed. The optional launcher JS probe
-checks the corrected handlers/category and two distinct validation IDs.
-Actual local public-data Chromium checks exercised episode listing, AV1
-playback, one explicitly test-only note save, and two persisted validation
-runs with no console errors. Microphone, full camera/seek lifecycle, and the
-remaining complete-demo UI additions are still not claimed. Launcher usage
-and OS-specific verification are recorded in `scripts/README.md`.

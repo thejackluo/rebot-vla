@@ -4,6 +4,7 @@ import contextlib
 import importlib
 import io
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -67,6 +68,10 @@ class CompositionTestCase(unittest.TestCase):
         path = self._write_sources({"sources": [entry]})
         self.assertEqual(run.load_sources(path), [entry])
 
+        simulation = {**entry, "kind": "simulation_export", "population": "simulation"}
+        path = self._write_sources([simulation])
+        self.assertEqual(run.load_sources(path), [simulation])
+
     def test_load_sources_rejects_invalid_files(self) -> None:
         path = self.tempdir / "bad.json"
         path.write_text("{not json", encoding="utf-8")
@@ -87,6 +92,62 @@ class CompositionTestCase(unittest.TestCase):
 
         with self.assertRaises(run.StartupError):
             run.load_sources(self.tempdir / "missing.json")
+
+    def test_load_sources_rejects_invalid_semantics(self) -> None:
+        binary = self.tempdir / "binary.json"
+        binary.write_bytes(b"\xff\xfe\x00")
+        with self.assertRaises(run.StartupError):
+            run.load_sources(binary)
+
+        base = self._source_entry()
+        invalid_entries = [
+            {**base, "kind": "unknown_kind"},
+            {**base, "kind": []},
+            {**base, "population": "robot"},
+            {**base, "population": []},
+            {**base, "permissions": "anyone"},
+            {**base, "permissions": {}},
+            {**base, "source_id": 5},
+            {**base, "root": ""},
+            {**base, "revision": "   "},
+            {**base, "profile": 5},
+            [base, dict(base)],
+        ]
+        for index, data in enumerate(invalid_entries):
+            path = self.tempdir / f"invalid-{index}.json"
+            path.write_text(json.dumps(data), encoding="utf-8")
+            with self.assertRaises(run.StartupError):
+                run.load_sources(path)
+
+    def test_compose_avoids_case_variant_duplicate_sys_path(self) -> None:
+        self._write("01_data_pipeline/data_pipeline/__init__.py", "")
+        self._write(
+            "01_data_pipeline/data_pipeline/service.py",
+            "class PipelineService:\n"
+            "    def __init__(self, workspace_root, sources):\n"
+            "        self.workspace_root = workspace_root\n",
+        )
+        pipeline_root = (self.tempdir / "01_data_pipeline").resolve()
+        normalized = os.path.normcase(str(pipeline_root))
+        sys.path.insert(0, os.path.normcase(str(pipeline_root)))
+        try:
+            run.compose(
+                [self._source_entry()],
+                self.tempdir / "workspace",
+                repo_root=self.tempdir,
+            )
+            matches = [
+                entry
+                for entry in sys.path
+                if os.path.normcase(os.path.abspath(entry or os.curdir)) == normalized
+            ]
+            self.assertEqual(len(matches), 1)
+        finally:
+            sys.path[:] = [
+                entry
+                for entry in sys.path
+                if os.path.normcase(os.path.abspath(entry or os.curdir)) != normalized
+            ]
 
     def test_resolve_sibling_roots(self) -> None:
         roots = run.resolve_sibling_roots(self.tempdir)
@@ -113,13 +174,14 @@ class CompositionTestCase(unittest.TestCase):
             "        self.sources = sources\n",
         )
         sources = [self._source_entry()]
-        pipeline, validator, harness = run.compose(
+        pipeline, validator, harness, fault_runner = run.compose(
             sources, self.tempdir / "workspace", repo_root=self.tempdir
         )
         self.assertEqual(pipeline.sources, sources)
         self.assertEqual(str(pipeline.workspace_root), str(self.tempdir / "workspace"))
         self.assertIsNone(validator)
         self.assertIsNone(harness)
+        self.assertIsNone(fault_runner)
 
     def test_compose_refuses_module_from_wrong_root(self) -> None:
         foreign = Path(tempfile.mkdtemp(prefix="episode-review-foreign-"))
@@ -168,7 +230,9 @@ class CompositionTestCase(unittest.TestCase):
         self._write(
             "03_validation_harness/data_checker/validation.py",
             "def validate_episode(bundle, config=None):\n"
-            "    return {'run_id': 'v1', 'bundle': bundle, 'config': config}\n",
+            "    return {'run_id': 'v1', 'bundle': bundle, 'config': config}\n"
+            "def run_fault_suite(bundle, config=None):\n"
+            "    return {'run_id': 'f1', 'bundle': bundle, 'config': config}\n",
         )
         self._write("04_vla_harness/vla_harness/__init__.py", "")
         self._write(
@@ -176,14 +240,127 @@ class CompositionTestCase(unittest.TestCase):
             "def run_harness(request, bundle=None, annotations=None):\n"
             "    return {'run_id': request['run_id']}\n",
         )
-        pipeline, validator, harness = run.compose(
+        pipeline, validator, harness, fault_runner = run.compose(
             [self._source_entry()], self.tempdir / "workspace", repo_root=self.tempdir
         )
         self.assertIsNotNone(pipeline)
         self.assertTrue(callable(validator))
         self.assertTrue(callable(harness))
+        self.assertTrue(callable(fault_runner))
         self.assertEqual(validator({"episode_key": "e"}, {"run_id": "r"})["config"], {"run_id": "r"})
         self.assertEqual(harness({"run_id": "h"})["run_id"], "h")
+        self.assertEqual(fault_runner({"episode_key": "e"}, {"run_id": "f"})["config"], {"run_id": "f"})
+
+    def test_demo_composition_requires_all_real_services(self) -> None:
+        self._write("01_data_pipeline/data_pipeline/__init__.py", "")
+        self._write(
+            "01_data_pipeline/data_pipeline/service.py",
+            "class PipelineService:\n"
+            "    def __init__(self, workspace_root, sources):\n"
+            "        self.workspace_root = workspace_root\n"
+            "        self.sources = sources\n",
+        )
+        with self.assertRaises(run.StartupError) as caught:
+            run.compose(
+                [self._source_entry()],
+                self.tempdir / "workspace",
+                repo_root=self.tempdir,
+                demo=True,
+            )
+        message = str(caught.exception)
+        self.assertIn("--demo requires", message)
+        self.assertIn("validate_episode", message)
+        self.assertIn("run_fault_suite", message)
+        self.assertIn("run_harness", message)
+
+    def test_demo_composition_requires_physical_media(self) -> None:
+        self._write("03_validation_harness/data_checker/__init__.py", "")
+        self._write(
+            "03_validation_harness/data_checker/validation.py",
+            "def validate_episode(bundle, config=None):\n    return {}\n"
+            "def run_fault_suite(bundle, config=None):\n    return {}\n",
+        )
+        self._write("04_vla_harness/vla_harness/__init__.py", "")
+        self._write(
+            "04_vla_harness/vla_harness/service.py",
+            "def run_harness(request, bundle=None, annotations=None):\n    return {}\n",
+        )
+
+        media_one = self.tempdir / "one.mp4"
+        media_two = self.tempdir / "two.mp4"
+        media_one.write_bytes(b"one")
+        media_two.write_bytes(b"two")
+
+        def write_pipeline(population: str, camera_count: int, paths: list[Path]) -> None:
+            cameras = ", ".join(
+                "{'media_id': 'media-%d', 'availability': 'available'}" % index
+                for index in range(camera_count)
+            )
+            resolver = ", ".join(
+                "'media-%d': %r" % (index, str(paths[index % len(paths)]))
+                for index in range(camera_count)
+            )
+            self._write("01_data_pipeline/data_pipeline/__init__.py", "")
+            self._write(
+                "01_data_pipeline/data_pipeline/service.py",
+                "class PipelineService:\n"
+                "    def __init__(self, workspace_root, sources):\n"
+                "        self.workspace_root = workspace_root\n"
+                "    def list_episodes(self):\n"
+                "        return [{'episode_key': 'ep-demo'}]\n"
+                "    def get_episode(self, episode_key):\n"
+                "        return {'episode_key': 'ep-demo',\n"
+                "                'source': {'population': %r},\n"
+                "                'cameras': [%s]}\n"
+                "    def resolve_media(self, media_id):\n"
+                "        paths = {%s}\n"
+                "        return {'path': paths[media_id], 'content_type': 'video/mp4'}\n"
+                % (population, cameras, resolver),
+            )
+            _clean_sibling_modules()
+
+        write_pipeline("synthetic_fixture", 2, [media_one, media_two])
+        with self.assertRaises(run.StartupError) as caught:
+            run.compose(
+                [self._source_entry()],
+                self.tempdir / "workspace-one",
+                repo_root=self.tempdir,
+                demo=True,
+            )
+        self.assertIn("physical", str(caught.exception))
+
+        write_pipeline("physical", 1, [media_one])
+        with self.assertRaises(run.StartupError) as caught:
+            run.compose(
+                [self._source_entry()],
+                self.tempdir / "workspace-two",
+                repo_root=self.tempdir,
+                demo=True,
+            )
+        self.assertIn("two available", str(caught.exception))
+
+        missing = self.tempdir / "missing.mp4"
+        write_pipeline("physical", 2, [media_one, missing])
+        with self.assertRaises(run.StartupError) as caught:
+            run.compose(
+                [self._source_entry()],
+                self.tempdir / "workspace-three",
+                repo_root=self.tempdir,
+                demo=True,
+            )
+        self.assertIn("does not exist", str(caught.exception))
+
+        write_pipeline("physical", 2, [media_one, media_two])
+        pipeline, validator, harness, fault_runner = run.compose(
+            [self._source_entry()],
+            self.tempdir / "workspace-ok",
+            repo_root=self.tempdir,
+            demo=True,
+        )
+        self.assertIsNotNone(pipeline)
+        self.assertTrue(callable(validator))
+        self.assertTrue(callable(fault_runner))
+        self.assertTrue(callable(harness))
 
     def test_composed_launcher_and_app_serve_requests_together(self) -> None:
         self._write("01_data_pipeline/data_pipeline/__init__.py", "")
@@ -225,7 +402,8 @@ class CompositionTestCase(unittest.TestCase):
         self._write(
             "03_validation_harness/data_checker/validation.py",
             "def validate_episode(bundle, config=None):\n"
-            "    return {'run_id': 'v1', 'episode_key': bundle['episode_key'],\n"
+            "    return {'schema_version': 'rebot.validation/1',\n"
+            "            'run_id': 'v1', 'episode_key': bundle['episode_key'],\n"
             "            'integrity_status': 'pass', 'outcome': 'unknown',\n"
             "            'training_eligibility': 'undecided', 'checks': []}\n",
         )
@@ -241,11 +419,11 @@ class CompositionTestCase(unittest.TestCase):
             "            'mock_action': None, 'execution_allowed': False, 'blockers': []}\n",
         )
 
-        pipeline, validator, harness = run.compose(
+        pipeline, validator, harness, fault_runner = run.compose(
             [self._source_entry()], self.tempdir / "workspace", repo_root=self.tempdir
         )
         client = TestClient(
-            create_app(pipeline, validator=validator, harness=harness),
+            create_app(pipeline, validator=validator, harness=harness, fault_runner=fault_runner),
             base_url="http://127.0.0.1:8765",
         )
 
@@ -276,6 +454,9 @@ class CompositionTestCase(unittest.TestCase):
         args = run.parse_args(["--sources", "s.json", "--workspace", "w"])
         self.assertEqual(args.host, "127.0.0.1")
         self.assertEqual(args.port, 8765)
+        self.assertFalse(args.demo)
+        args = run.parse_args(["--sources", "s.json", "--workspace", "w", "--demo"])
+        self.assertTrue(args.demo)
         with self.assertRaises(SystemExit):
             run.parse_args(["--sources", "s.json", "--workspace", "w", "--host", "0.0.0.0"])
         with self.assertRaises(SystemExit):
@@ -284,7 +465,7 @@ class CompositionTestCase(unittest.TestCase):
     def test_main_reports_app_construction_failure_without_traceback(self) -> None:
         path = self._write_sources([self._source_entry()])
         stderr = io.StringIO()
-        with mock.patch.object(run, "compose", return_value=(object(), None, None)), mock.patch(
+        with mock.patch.object(run, "compose", return_value=(object(), None, None, None)), mock.patch(
             "episode_review.create_app", side_effect=RuntimeError("boom")
         ), contextlib.redirect_stderr(stderr):
             code = run.main(

@@ -49,6 +49,7 @@ class FakePipeline:
         self.media: dict[str, tuple[Path, str]] = {}
         self.audio_writes: list[dict[str, Any]] = []
         self.record_writes: list[dict[str, Any]] = []
+        self.exports: dict[str, dict[str, Any]] = {}
         self.tempdir = Path(tempfile.mkdtemp(prefix="episode-review-test-"))
         self._media_counter = 0
 
@@ -274,7 +275,32 @@ class FakePipeline:
                 "manifest_path": str(path),
             }
         )
+        archived = []
+        for ref in result["included_records"]:
+            record = self.records.get(episode_key, {}).get(ref["record_id"])
+            if record is not None and record["revision"] == ref["revision"]:
+                archived.append(copy.deepcopy(record))
+        manifest = {
+            "schema_version": "rebot.parallel/1",
+            "export_id": export_id,
+            "purpose": purpose,
+            "episode_key": episode_key,
+            "included_records": copy.deepcopy(result["included_records"]),
+            "archived_records": copy.deepcopy(archived),
+            "manifest_path": str(path),
+        }
+        self.exports[export_id] = {
+            "manifest": manifest,
+            "records": archived,
+            "assets": copy.deepcopy(result["asset_refs"]),
+        }
         return result
+
+    def reopen_export(self, export_id: str) -> dict[str, Any]:
+        payload = self.exports.get(export_id) if isinstance(export_id, str) else None
+        if payload is None:
+            raise domain_error("not_found", "unknown export_id", {"export_id": export_id})
+        return copy.deepcopy(payload)
 
 
 class FakeValidator:
@@ -288,7 +314,7 @@ class FakeValidator:
         if self.error is not None:
             raise self.error
         report = copy.deepcopy(self.report) if self.report is not None else {
-            "schema_version": "rebot.parallel/1",
+            "schema_version": "rebot.validation/1",
             "run_id": "validation-test-1",
             "episode_key": bundle["episode_key"],
             "integrity_status": "pass",
@@ -375,3 +401,99 @@ class FakeHarness:
             "execution_allowed": False,
             "blockers": [{"code": "needs_grounding", "message": "No scene grounding is available."}],
         }
+
+
+def _default_report(episode_key: str, run_id: str) -> dict[str, Any]:
+    return {
+        "schema_version": "rebot.validation/1",
+        "run_id": run_id,
+        "episode_key": episode_key,
+        "integrity_status": "pass",
+        "outcome": "unknown",
+        "training_eligibility": "undecided",
+        "checks": [
+            {
+                "check_id": "schema",
+                "required": True,
+                "state": "evaluated",
+                "severity": "pass",
+                "reason": "Envelope is valid.",
+                "metrics": {},
+                "findings": [],
+            }
+        ],
+    }
+
+
+class FakeFaultRunner:
+    def __init__(
+        self,
+        result: dict[str, Any] | None = None,
+        error: Exception | None = None,
+        mutate_bundle: bool = False,
+    ):
+        self.result = result
+        self.error = error
+        self.mutate_bundle = mutate_bundle
+        self.calls: list[dict[str, Any]] = []
+
+    def __call__(self, bundle: dict[str, Any], config: dict[str, Any] | None) -> dict[str, Any]:
+        episode_key = bundle.get("episode_key")
+        self.calls.append({"bundle": copy.deepcopy(bundle), "config": copy.deepcopy(config)})
+        if self.error is not None:
+            raise self.error
+        run_id = "fault-suite-test-1"
+        if config and isinstance(config.get("run_id"), str):
+            run_id = config["run_id"]
+        if self.result is not None:
+            result = copy.deepcopy(self.result)
+        else:
+            cases = [
+                {
+                    "case_id": "duplicate-timestamp",
+                    "expected_code": "timing.non_monotonic",
+                    "injected_sample_ids": ["state-1"],
+                    "observed_codes": ["timing.non_monotonic"],
+                    "outcome": "detected",
+                    "reason": "detected on the injected sample",
+                    "report": _default_report(episode_key, f"{run_id}:duplicate-timestamp"),
+                },
+                {
+                    "case_id": "wire-null-action",
+                    "expected_code": "finite.invalid_action",
+                    "injected_sample_ids": ["action-0"],
+                    "observed_codes": ["finite.invalid_action"],
+                    "outcome": "detected",
+                    "reason": "detected on the injected sample",
+                    "report": _default_report(episode_key, f"{run_id}:wire-null-action"),
+                },
+                {
+                    "case_id": "truncated-action-vector",
+                    "expected_code": "schema.invalid_shape",
+                    "injected_sample_ids": ["action-0"],
+                    "observed_codes": ["schema.invalid_shape"],
+                    "outcome": "detected",
+                    "reason": "detected on the injected sample",
+                    "report": _default_report(episode_key, f"{run_id}:truncated-action-vector"),
+                },
+            ]
+            result = {
+                "schema_version": "rebot.validation-faults/1",
+                "run_id": run_id,
+                "episode_key": episode_key,
+                "test_mode": "controlled_faults",
+                "baseline_report": _default_report(episode_key, f"{run_id}:baseline"),
+                "cases": cases,
+                "summary": {
+                    "eligible": 3,
+                    "detected": 3,
+                    "missed": 0,
+                    "skipped": 0,
+                    "errors": 0,
+                },
+                "training_eligible": False,
+            }
+        if self.mutate_bundle:
+            bundle["duration_s"] = 999.0
+            bundle["streams"] = {}
+        return result
