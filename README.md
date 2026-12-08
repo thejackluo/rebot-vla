@@ -90,7 +90,15 @@ python 04_vla_harness/run_tests.py
 python scripts/run_tests.py
 ```
 
-In the fresh one-click Windows environment, **63 pipeline, 26 review, 53 validation, 100 harness, and 29 launcher tests passed**, with **1 validation skip**. That skip checks for a previously generated `local_results/fake_smoke/validation.json`; its absence on a fresh clone is expected. The walkthrough above deliberately uses a different output directory.
+In the fresh one-click Windows environment, **63 pipeline, 41 review, 54 validation, 100 harness, and 29 launcher tests passed**, with **1 validation skip**. That skip checks for a previously generated `local_results/fake_smoke/validation.json`; its absence on a fresh clone is expected. The walkthrough above deliberately uses a different output directory.
+
+The review workbench also has a real-service integration suite that needs the prepared public dataset (not run on a fresh clone):
+
+```powershell
+python 02_episode_review/run_integration_tests.py --sources local_data/so101-sources.json --workspace local_results/integration-workspace --evidence-dir local_results/integration-evidence
+```
+
+Measured against the pinned ten-episode source: **6/6 integration tests passed** (both camera bytes, real checker/fault suite, record approval/reapproval, exact instruction binding, export/reopen, invalid-path failures).
 
 Success ends with `OK` (possibly with a reported skip). Some negative tests deliberately print errors; judge the final test summary and exit status, not individual logged messages.
 
@@ -209,19 +217,19 @@ python 01_data_pipeline/run.py inspect --sources local_data/so101-sources.json -
 
 Check **`ready: true`**, ten episodes, and both cameras marked available before proceeding. A sources file can still be written when preparation reports `ready: false`; file existence alone is not success. The existing-copy preparation and inspection paths were rerun successfully on all ten locally downloaded episodes.
 
-This verifies metadata/source access, **not browser video decoding, camera synchronization, or microphone operation**. Do not run the legacy checker with one angular unit across this mixed-unit dataset. See [the public-input handoff](01_data_pipeline/DEMO_INPUT.md) for provenance and limitations; older `--demo` launch recipes there remain future requirements.
+This verifies metadata/source access, **not browser video decoding, camera synchronization, or microphone operation**. Do not run the legacy checker with one angular unit across this mixed-unit dataset. See [the public-input handoff](01_data_pipeline/DEMO_INPUT.md) for provenance and limitations.
 
 ## Browser UI and remaining limits
 
-Run [`scripts/run_browser.cmd`](scripts/run_browser.cmd) or `sh scripts/run_browser.sh` after the setup/dataset steps. The M2 workbench is included here and its isolated suite passes, but that is not a complete browser/device acceptance pass.
+Run [`scripts/run_browser.cmd`](scripts/run_browser.cmd) or `sh scripts/run_browser.sh` after the setup/dataset steps. The M2 workbench is included and its isolated and real-service integration suites pass.
 
 For manual launching inside an activated environment:
 
 ```powershell
-python 02_episode_review/run.py --sources local_data/so101-sources.json --workspace local_results/review-workspace --port 8765
+python 02_episode_review/run.py --sources local_data/so101-sources.json --workspace local_results/review-workspace --demo --port 8765
 ```
 
-The scripts open **http://127.0.0.1:8765** only after HTTP readiness; manual launching requires you to open it yourself. Keep the terminal running; stop with **Ctrl+C**. `--demo` mode, controlled-fault/export-reopen UI additions, and full microphone/playback acceptance remain separate requirements, not completed features.
+The scripts open **http://127.0.0.1:8765** only after HTTP readiness; manual launching requires you to open it yourself. Keep the terminal running; stop with **Ctrl+C**. `--demo` requires the real pipeline, checker, fault runner, harness, a physical source, and both camera files; without it the app runs in partial development mode with explicit 503s. See the [review demo guide](02_episode_review/DEMO.md) for the walkthrough and the controlled-fault/export-reopen panels.
 
 Verified here: fresh Windows setup, actual pinned download, Windows/POSIX-wrapper HTTP startup, and in-app Chromium video playback, test-note persistence, and repeated validation. Native macOS/Linux execution and microphone recording/listening are not yet verified; see [script test evidence](scripts/README.md#verification-on-december-8-2026).
 
@@ -232,7 +240,8 @@ Verified here: fresh Windows setup, actual pinned download, Windows/POSIX-wrappe
 - **Cannot open a numbered script path:** return to the repository root. Do not run the root-relative commands from inside a component folder.
 - **No synthetic video / no `ffprobe`:** core tests and non-video reports remain usable. `ffprobe` is an optional system dependency; absent probing is not successful sync validation.
 - **A harness run already exists:** choose a new `--out`; existing evidence is intentionally not overwritten.
-- **Missing `--demo`:** use the supported scripts/development command above; that flag is still a future requirement.
+- **Missing `--demo`:** use the launcher command above; `--demo` fails with an actionable message if a real service or camera file is missing.
+- **`--demo` startup error:** prepare the dataset and registration first; run without `--demo` only when deliberately using partial development mode.
 - **Public media cannot play:** AV1 decoding and actual playback remain target-browser checks; metadata availability does not establish them.
 
 ## Components, limits, and further reading
@@ -245,7 +254,7 @@ Verified here: fresh Windows setup, actual pinned download, Windows/POSIX-wrappe
 An accepted [simulation export](docs/data/simulation-interface-contract.md) does not mean a simulator has been run. Team collector compatibility still needs a representative real export. A clean recording, approved text label, or mock plan does not establish task success, expert action supervision, model compatibility, or hardware safety.
 
 - [Documentation index](docs/README.md) and [architecture](docs/architecture.md).
-- [Milestone requirements](docs/milestones/README.md), [integration plan](docs/planning/commit-plan.md), and [demo acceptance checklist](docs/planning/demo-and-evidence.md). Planning documents describe targets; they are not proof that a command exists.
+- [Milestone requirements](docs/milestones/README.md) and the [demo acceptance checklist](docs/planning/demo-and-evidence.md). Planning documents describe targets; they are not proof that a command exists.
 - [Frozen service contract](docs/data/parallel-contract.md), [data contract](docs/data/data-contract.md), and [task-plan semantics](docs/data/task-interface-contract.md).
 - [Public dataset profile](docs/data/dataset-profile.md), [LeRobot handoff](docs/data/lerobot-interface-contract.md), and [team integration](docs/data/repository-integration.md).
 - [Progress tracker](docs/planning/progress.md), [roadmap](docs/planning/roadmap.md), [team handoffs](docs/planning/team-handoffs.md), and [design decisions](docs/planning/design-decisions.md).

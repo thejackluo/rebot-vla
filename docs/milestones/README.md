@@ -11,13 +11,13 @@ Numbers identify ownership, not a requirement to finish one before starting the 
 
 ## Before starting four DeepSeek sessions
 
-1. Review/freeze the protocol, fixture, four assignments, and numbered-folder reorganization in one common baseline. See the [commit plan](../planning/commit-plan.md).
+1. Review/freeze the protocol, fixture, four assignments, and numbered-folder reorganization in one common baseline. The common baseline and the four implementation branches were completed; see [progress](../planning/progress.md).
 2. Give each worker a separate branch/worktree based on that exact commit. Do not let four agents edit the same checkout.
 3. Assign one milestone file and its allowed numbered root to each worker.
 4. Keep shared docs/root dependencies under a single integrator. Milestone 2 owns final real-service integration tests in its own folder after merge.
 5. Workers test with local doubles/fixture copies; they do not wait for sibling code or silently substitute production fakes.
 
-No agents are launched by preparing these files. The repository is still at specification stage except for the existing checker.
+The four milestones are implemented and integrated on `main`; this file remains the assignment template for future work. Actual evidence lives in the component `HANDOFF.md`/`DEMO.md` files and [progress](../planning/progress.md).
 
 ## Copyable worker prompt
 

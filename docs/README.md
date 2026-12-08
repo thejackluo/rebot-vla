@@ -4,9 +4,9 @@ These documents define the implementation and handoff; they do not claim the pro
 
 ## Start here
 
-1. [Four parallel milestones](milestones/README.md): authoritative worker assignments and copyable launch prompt.
+1. [Four parallel milestones](milestones/README.md): authoritative worker assignments and the composed-demo stage.
 2. [Frozen parallel boundary](data/parallel-contract.md) and [fixture](data/parallel-v1.fixture.json): exact signatures/JSON shared by all workers.
-3. [Commit plan](planning/commit-plan.md): shared baseline, separate worker branches, integration order.
+3. [Review demo guide](../02_episode_review/DEMO.md): composed launch, walkthrough, and real acceptance results.
 4. [Progress](planning/progress.md): actual completion/evidence.
 
 Give each implementation agent its one milestone and required shared reading, not the entire historical design archive. The [architecture](architecture.md), conceptual contracts, and [story catalog](planning/roadmap.md) remain background.
@@ -46,7 +46,6 @@ docs/
     demo-and-evidence.md
     design-decisions.md
     team-handoffs.md
-    commit-plan.md
 ```
 
 ## Shared contracts and source context
@@ -86,7 +85,6 @@ See the [ownership index](components/README.md). Component-local SPEC.md files a
 - [Demo and presentation evidence](planning/demo-and-evidence.md)
 - [Design choices to review with Jack](planning/design-decisions.md)
 - [Team scope and handoffs](planning/team-handoffs.md)
-- [Commit and merge plan](planning/commit-plan.md)
 
 ## Status vocabulary
 

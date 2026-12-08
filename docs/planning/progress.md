@@ -13,9 +13,9 @@ This is a living implementation tracker, not a results report. No implementation
 - [x] Create four component areas with local specifications and consolidated ownership.
 - [x] Record Jack's accepted manual-text/audio and simple review defaults.
 - [x] Independently reproduce the existing synthetic CLI smoke run.
-- [ ] Validate checker correctness with committed regression tests and public-data integration.
+- [x] Validate checker correctness with committed regression tests and public-data integration.
 - [x] Select first public dataset and inspect card/schema metadata; decoding and row-level inspection remain pending.
-- [ ] Implement reviewer, validation harness, audio labels, and offline harness.
+- [x] Implement reviewer, validation harness, audio labels, and offline harness.
 - [ ] Produce runtime evidence and update the presentation.
 The supplied arm snapshot and local recorder checkout remain untouched. `theAutobot` still requires authenticated source access. The current task is documentation; no app or new tests have been implemented in this pass.
 
@@ -28,10 +28,10 @@ The code-review pass reproduced the fixture CLI and exposed edge-case defects, b
 ### Four-worker status
 
 - [x] Milestone 1: pipeline/adapters/workspace/export independently tested.
-- [ ] Milestone 2: local API/UI/manual labels/audio independently tested.
+- [x] Milestone 2: local API/UI/manual labels/audio independently tested.
 - [x] Milestone 3: pure validation/defect harness/legacy bridge tested.
 - [x] Milestone 4: task templates/binding/mock actions independently tested.
-- [ ] Integrated release acceptance (not a fifth milestone).
+- [x] Integrated release acceptance (not a fifth milestone): composed real services, real public episode, browser playback/persistence reported by the launcher pass; microphone remains a manual check.
 
 Milestone 2 owns final actual-service/public-data wiring and demo evidence after the four branches are available. It is component-ready after independent tests, but not complete until that integration/browser stage passes. Simulation is an input adapter contract inside Milestone 1, not a separate simulator-building milestone.
 
@@ -135,6 +135,15 @@ Use four isolated worktrees from one frozen baseline and the ownership in the mi
 - Speaking allocation unknown → confirm before editing the group deck.
 
 ## Session log
+
+### 2026-12-08 — Composed integration and demo completion
+
+- Milestone 2 merged: 41 independent API/composition tests and 6/6 real-service integration tests against the pinned ten-episode source. The workbench now exposes the injected fault runner (`POST /fault-tests`), export reopening (`GET /api/exports/{id}`), and `--demo` startup requiring real services plus both camera files.
+- Composed `--demo` smoke against the real source: server started, listed 10 episodes, served the UI/bundle, and reported `wrist`/`external` both available. Real integration detected all controlled fault cases and preserved source hashes.
+- Launcher suite (29 tests) caught and fixed a real UI defect: error events sent `task_error` instead of the pipeline's accepted `task` category. The optional Node probe was updated to the merged UI contract (server-owned run IDs).
+- Root dependency setup and one-click launchers are included; the obsolete commit plan was removed and links repointed.
+- Final suites: pipeline 63, review 41 (+6 real integration), validation 54 (1 skip), harness 100, launchers 29.
+- Remaining manual checks: microphone recording/listening and native macOS/Linux launcher execution; public-media playback/persistence were verified in the launcher browser pass.
 
 ### 2026-12-08 — Milestone implementation and real-data verification
 
