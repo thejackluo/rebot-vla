@@ -57,6 +57,12 @@ def _annotation_review_reasons(payload: dict) -> list[dict]:
 
 
 def select_records(records: list[dict], purpose: str) -> tuple[list[dict], list[dict]]:
+    """Return included revision references and exclusions with reason codes.
+
+    Approved annotations and immutable run/report evidence are distinct from
+    expert action targets. Failure analysis also retains human error/review
+    records; robot-action conversion remains blocked.
+    """
     included: list[dict] = []
     excluded: list[dict] = []
     for record in records:
@@ -255,6 +261,11 @@ def _asset_refs(service, bundle: dict, included: list[dict], records: list[dict]
 
 
 def build_export(service, episode_key: str, purpose: str, *, write: bool) -> dict:
+    """Build one selection for both the read-only preview and durable export.
+
+    A saved manifest embeds selected record revisions so reopening cannot drift
+    to later edits. Media remains referenced by ID rather than copied footage.
+    """
     if purpose not in ANNOTATION_PURPOSES and purpose != "robot_action_candidate":
         domain_error(
             "unsupported_export",

@@ -7,15 +7,15 @@ the demo and integration runner do.
 
 ## 1. Prepare the pinned public source
 
-The integrator/Milestone 1 command writes the source registration:
+The pipeline preparation command writes the source registration:
 
 ```powershell
-C:\miniconda3\python.exe 01_data_pipeline/run.py prepare-demo --data-root local_data/so101_real_manual --sources-out local_data/demo-sources.json
+python 01_data_pipeline/run.py prepare-demo --data-root local_data/so101_real_manual --sources-out local_data/demo-sources.json
 ```
 
-On the current machine the prepared source and dataset already exist outside the
-repository (the sources file is local startup configuration). Use that path as
-`<sources.json>` below; do not commit either the dataset or the source file.
+Use `local_data/demo-sources.json` as `<sources.json>` below, or the path to your
+own prepared registration. Add `--download` to preparation if needed. Keep
+recordings and source configuration local; do not commit either.
 
 ## 2. Run the real-service integration acceptance
 
@@ -23,7 +23,7 @@ Use a **new** disposable workspace. The runner refuses a non-empty workspace so
 it never overwrites earlier evidence.
 
 ```powershell
-C:\miniconda3\python.exe 02_episode_review/run_integration_tests.py `
+python 02_episode_review/run_integration_tests.py `
   --sources <sources.json> `
   --workspace <new-empty-workspace-dir> `
   --evidence-dir <evidence-dir>
@@ -43,7 +43,7 @@ pinned ten-episode physical dataset with two usable camera files.
 ## 3. Launch the composed workbench
 
 ```powershell
-C:\miniconda3\python.exe 02_episode_review/run.py `
+python 02_episode_review/run.py `
   --sources <sources.json> `
   --workspace <workspace-dir> `
   --demo `
@@ -127,6 +127,10 @@ It contains no source media, personal audio, or absolute paths.
 
 Still manual (honest pending, not demo-ready claims):
 
+This list records the integration run's scope. A later
+[launcher browser check](../scripts/readme.md#verification-on-december-8-2026)
+did play the selected public video; it did not complete the full checklist below.
+
 - Actual playback through the selected public video (start/middle/end and camera
   switch) on the presentation machine. The browser smoke confirmed media range
   delivery and metadata loading, not audible/visual playback.
@@ -137,8 +141,8 @@ Still manual (honest pending, not demo-ready claims):
 ## 7. Troubleshooting
 
 - **503 for validation/faults/harness** — the corresponding real sibling was not
-  composed. Run without `--demo` only for partial review; for the demo merge the
-  completed sibling branches and use `--demo`.
+   composed. Run without `--demo` only for partial review; for the demo check
+   the component files/dependencies in this checkout and use `--demo`.
 - **Startup says `--demo` requires ...** — the missing service or physical
   camera/media requirement is named in the error. Re-run `prepare-demo`; verify
   the source root, revision, and both camera files.

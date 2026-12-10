@@ -1,5 +1,9 @@
 # Milestone 1 handoff — data pipeline, storage, and export
 
+Historical implementation/test notes. Some pending checks below were completed
+in later integrated runs. Start with the [current guide](readme.md) and
+[project progress](../docs/planning/progress.md) for the latest recorded status.
+
 Branch: `impl/m1-data-pipeline` (based on `aa8d085`).
 Scope: `01_data_pipeline/**` only. No ROS, private collector checkout, web
 framework, database server, Torch, or sibling milestone import.

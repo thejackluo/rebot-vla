@@ -1,6 +1,13 @@
 (() => {
   "use strict";
 
+  // This file keeps navigation/playback state and unsaved drafts in the browser.
+  // Durable records belong to the pipeline: saves send expected_revision and
+  // replace local saved state only after the server returns the new revision.
+  // loadGeneration guards late episode/request responses; audioGeneration
+  // separately invalidates recorder callbacks after cancel or navigation.
+  // See docs/code-walkthrough.md for the save, playback, and evidence call paths.
+
   // Named browser entry; also useful for automated/hosted UI smoke checks.
   let started = false;
   window.createApp = function createApp() {

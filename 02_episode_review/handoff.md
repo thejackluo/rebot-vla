@@ -1,5 +1,9 @@
 # Milestone 2 handoff — episode review workbench
 
+Historical implementation/test notes. Later launcher checks exercised selected
+video playback; full device acceptance remains separate. Start with the
+[current guide](readme.md) and [project progress](../docs/planning/progress.md).
+
 ## Scope
 
 Milestone 2 implements the injected FastAPI/vanilla-JS episode review workbench under `02_episode_review/`. It does not implement the pipeline, checker, or harness services itself. Those remain sibling dependencies, injected through `create_app` and optional 503 composition behavior.
@@ -140,4 +144,4 @@ disposable workspace remains outside the repository.
 - The three sibling implementations are merged in this branch; the launcher composes them directly.
 - Integrator review should run the independent suite, the real integration runner on a fresh disposable workspace, and the remaining target-browser playback/microphone checks.
 - Missing sibling implementations remain 503 features rather than fake success; `--demo` refuses to start when a required real service or camera media is missing.
-- Worker scope stayed under `02_episode_review/**`; the only non-component artifacts are the sanitized evidence JSON and `demo.md`.
+- This implementation stayed under `02_episode_review/**`, including the sanitized evidence JSON and `demo.md`.

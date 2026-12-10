@@ -1,5 +1,9 @@
 # Milestone 3 — Validation and defect harness handoff
 
+Historical component test notes. Public-source integration was exercised later
+by the review integration suite. See the [current guide](readme.md) and
+[project progress](../docs/planning/progress.md) for the integrated status.
+
 ## Implemented
 
 - Pure `data_checker.validation.validate_episode(bundle, config=None)` implementation.

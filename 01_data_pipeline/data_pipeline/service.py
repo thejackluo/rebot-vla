@@ -1,4 +1,4 @@
-"""Milestone 1 public service boundary.
+"""Read-only source access and revisioned review-workspace operations.
 
 ``PipelineService`` composes registered source adapters with the revisioned
 workspace store and the export builder.  It returns plain dictionaries, raises
@@ -33,6 +33,13 @@ EXPORT_PURPOSES = ("annotation_only", "failure_analysis", "robot_action_candidat
 
 
 class PipelineService:
+    """Connect registered dataset adapters to one local review workspace.
+
+    Adapters own source layout and episode/media identity. The workspace owns
+    saved records and generated assets; neither should modify source recordings.
+    Public methods return plain dictionaries shared with the UI and pure services.
+    """
+
     def __init__(self, workspace_root, sources):
         if not isinstance(sources, (list, tuple)):
             domain_error(
@@ -60,6 +67,7 @@ class PipelineService:
 
     # -- discovery --------------------------------------------------------
     def list_episodes(self) -> list[dict]:
+        """Return copied episode summaries in stable episode-key order."""
         return [
             dict(self._episodes[key]) for key in sorted(self._episodes)
         ]
@@ -73,10 +81,12 @@ class PipelineService:
         return adapter
 
     def get_episode(self, episode_key: str) -> dict:
+        """Load a normalized bundle through the adapter registered for this key."""
         return self._adapter_for(episode_key).load_bundle(episode_key)
 
     # -- records ----------------------------------------------------------
     def get_records(self, episode_key: str) -> list[dict]:
+        """Return the latest saved revision of each record, not its full history."""
         self._adapter_for(episode_key)
         return self.store.read_latest(episode_key)
 
@@ -88,6 +98,13 @@ class PipelineService:
         payload: dict,
         expected_revision: int,
     ) -> dict:
+        """Validate and append a record using optimistic revision checking.
+
+        Use expected_revision=0 to create a record. Updates must name the current
+        revision. Semantic annotation edits invalidate prior approval; immutable
+        report/run records cannot be updated. Domain failures use the structured
+        ValueError envelope rather than returning an apparently saved record.
+        """
         self._adapter_for(episode_key)
         if kind not in RECORD_KINDS:
             domain_error("invalid_record", "unsupported record kind", {"kind": kind})
@@ -150,6 +167,7 @@ class PipelineService:
 
     # -- audio ------------------------------------------------------------
     def put_audio(self, episode_key: str, content: bytes, content_type: str) -> dict:
+        """Store an allowed, bounded audio asset before a label refers to its ID."""
         self._adapter_for(episode_key)
         if not isinstance(content, (bytes, bytearray)):
             domain_error("invalid_record", "audio content must be bytes")
@@ -183,6 +201,11 @@ class PipelineService:
 
     # -- media ------------------------------------------------------------
     def resolve_media(self, media_id: str) -> dict:
+        """Resolve a registered ID to an internal path, never a client-supplied path.
+
+        The HTTP layer uses this path to serve bytes. Callers should not expose
+        the descriptor's filesystem path as browser-visible application data.
+        """
         require_urlsafe_id(media_id, "media_id", code="unsafe_path")
         asset = self.store.asset_descriptor(media_id)
         if asset is not None:
@@ -231,16 +254,19 @@ class PipelineService:
 
     # -- export -----------------------------------------------------------
     def preview_export(self, episode_key: str, purpose: str) -> dict:
+        """Explain selection and eligibility without writing an export asset."""
         from . import exports
 
         return exports.build_export(self, episode_key, purpose, write=False)
 
     def export_episode(self, episode_key: str, purpose: str) -> dict:
+        """Write a manifest containing the selected exact record revisions."""
         from . import exports
 
         return exports.build_export(self, episode_key, purpose, write=True)
 
     def reopen_export(self, export_id: str) -> dict:
+        """Read archived records from an export, even after active records change."""
         from . import exports
 
         return exports.reopen_export(self, export_id)

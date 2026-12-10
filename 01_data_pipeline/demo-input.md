@@ -1,4 +1,8 @@
-# Public-data demo input handoff (Milestone 1)
+# Preparing the public demo dataset
+
+Run the commands below from the repository root with the project environment
+active, or use the [dataset launcher](../scripts/readme.md).
+The measured results later in this guide come from the earlier adapter smoke run.
 
 ## Pinned source
 
@@ -13,37 +17,38 @@ Source media stays local. Do not commit, redistribute, or package the footage.
 
 ## Preparation
 
-Preferred (needs a working `huggingface_hub`):
+Download the pinned source:
 
 ```powershell
-C:\miniconda3\python.exe 01_data_pipeline/run.py prepare-demo `
-  --data-root <local-dataset-dir> `
+python 01_data_pipeline/run.py prepare-demo `
+  --data-root local_data/so101_real_manual `
   --sources-out local_data/so101-sources.json `
   --download
 ```
 
-Already-downloaded local copy (used for the result below):
+Register an already-downloaded copy without requesting a download:
 
 ```powershell
-C:\miniconda3\python.exe 01_data_pipeline/run.py prepare-demo `
-  --data-root "C:\Users\Jack Luo\AppData\Local\Temp\opencode\so101-demo" `
-  --sources-out "C:\Users\Jack Luo\AppData\Local\Temp\opencode\so101-sources.json"
+python 01_data_pipeline/run.py prepare-demo `
+  --data-root local_data/so101_real_manual `
+  --sources-out local_data/so101-sources.json
 ```
 
-The command verifies `meta/info.json`, `codebase_version v3`, both camera
-features and their video files, episode metadata row count, that the adapter
-loads every episode, that both cameras resolve to existing media, and that
-durations are present. It writes `{sources:[registration]}` only after
-verification and always reports `ready`, per-check details, and limitations.
+The command checks `meta/info.json`, the v3 format declaration, both camera
+features and video files, episode metadata counts, adapter summaries, durations,
+and camera availability on the first loaded episode. It writes a sources
+configuration and reports `ready`, per-check details, and limitations.
+A sources file can exist when `ready` is false; inspect the result before launch.
+The real-service integration suite performs additional episode/media checks.
 
-`--download` uses `snapshot_download(repo_id, revision, repo_type="dataset")`.
-On this machine that library path failed inside `huggingface_hub`/`httpx2`
-(`Decompressor.decompress() got an unexpected keyword argument
-'output_buffer_limit'`), so the pinned files were fetched directly over HTTP
-from the same immutable revision. This is an environment/tooling blocker, not
-an adapter failure.
+An earlier global Python environment failed during download with an
+`output_buffer_limit` error; that run used separately fetched files from the
+same immutable revision. A later isolated Windows launcher run downloaded the
+source successfully. See [launcher verification](../scripts/readme.md#verification-on-december-8-2026)
+for that later result. Prefer the project environment over an unrelated global
+installation.
 
-## Actual result (measured, not claimed)
+## Earlier adapter smoke result
 
 ```text
 exit code: 0
@@ -67,7 +72,7 @@ cameras: wrist + external, both available, metadata_only mapping,
 source hashes: meta/info.json, meta/tasks.parquet,
                meta/episodes/chunk-000/file-000.parquet,
                data/chunk-000/file-000.parquet
-annotation: saved + approved at revision 1
+annotation: approved annotation included in the export
 export: eligible, 1 included record, manifest registered
 reopen: exact archived annotation revision + available source/manifest assets
 media resolve: video/mp4
@@ -92,12 +97,15 @@ media resolve: video/mp4
 Semantics stay `unknown` on purpose: schema equality does not prove that
 `action` is a raw leader measurement or a time-aligned command.
 
-## Milestone 2 launch command
+New annotations in the current service start unreviewed. Save, review, and
+approve unchanged content in a subsequent revision.
+
+## Launch the workbench
 
 ```powershell
-C:\miniconda3\python.exe 02_episode_review/run.py `
+python 02_episode_review/run.py `
   --sources local_data/so101-sources.json `
-  --workspace local_data/review-workspace `
+  --workspace local_results/review-workspace `
   --demo --port 8765
 ```
 
@@ -108,8 +116,9 @@ mapping that preserves the original hashes; never substitute synthetic footage.
 
 ## Limitations
 
-- Browser playback, seeking, and microphone capture were not checked here (no
-  browser/device pass). Metadata/media files and adapter mapping are verified.
+- This adapter smoke did not check browser playback, seeking, or microphone
+  capture. Later selected playback is recorded in the launcher guide; the full
+  device checklist remains separate.
 - Physical calibration, episode success, and action semantics remain unknown.
 - The dataset has no audio; narration is post-hoc and separate.
 - No held-out evaluation split exists; `train: 0:10` is a publisher declaration.

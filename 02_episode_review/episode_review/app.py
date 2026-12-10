@@ -749,7 +749,13 @@ def create_app(
     harness: Callable[[dict, dict | None, list[dict] | None], dict] | None = None,
     fault_runner: Callable[[dict, dict | None], dict] | None = None,
 ) -> FastAPI:
-    """Create the local review application with injected boundaries."""
+    """Expose review routes over the supplied pipeline and optional pure services.
+
+    Production composition belongs in run.py; isolated tests inject local doubles.
+    Validation and harness results are checked before being saved as immutable
+    records. Missing optional services return 503 rather than synthetic results.
+    This app is for same-origin loopback use, not an authenticated public server.
+    """
     if pipeline is None:
         raise TypeError("create_app requires a pipeline implementation")
 

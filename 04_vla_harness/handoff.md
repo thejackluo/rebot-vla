@@ -1,5 +1,9 @@
 # Milestone 4 handoff — mock-only VLA harness
 
+Historical component test notes. HTTP integration was exercised later by the
+review integration suite. Start with the [current guide](readme.md) and
+[project progress](../docs/planning/progress.md).
+
 Branch: `impl/m4-vla-harness` (based on `aa8d085`)
 Scope: `04_vla_harness/**` only. No model SDK, Torch/Transformers, ROS/CAN,
 simulator, robot connection, downloads, or execution path was added.
