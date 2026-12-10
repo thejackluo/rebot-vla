@@ -59,6 +59,9 @@ reviewer, audio labels, error review, and export decisions.
 [roadmap](planning/roadmap.md) cover unresolved interfaces and future work.
 For model work specifically, read the [VLA roadmap](planning/vla-roadmap.md):
 offline baseline first, then evaluation, simulation, and any justified tuning.
+The [research direction](planning/research-direction.md) captures the refined
+"what makes a good demonstration" question, the diffusion-policy baseline, and
+data-augmentation thinking that came out of the Fall 2026 research journal.
 
 Component `handoff.md` files retain earlier test reports. They describe the
 checkout and environment at the time of those runs, so some pending items were

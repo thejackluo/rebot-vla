@@ -9,6 +9,10 @@ The near-term goal is **one reproducible offline model baseline**, with inputs,
 outputs, limitations, and failures that another teammate can inspect.
 Fine-tuning and robot execution come later, if the baseline and data justify them.
 
+The [research direction](research-direction.md) records the question behind this
+plan — whether selective demonstrations improve task completion — plus the
+diffusion-policy baseline and augmentation thinking from the journal.
+
 ## What we already have
 
 - Read-only dataset adapters with source identity, channel units, clocks, and
@@ -146,6 +150,15 @@ If tuning is justified, agree on permission, compatible real action targets,
 annotation quality, split groups, training configuration, and a fixed evaluation
 set before running it. Compare with the unchanged baseline using the same
 evaluation procedure, retaining negative results and failure categories.
+
+The selective-demonstration comparison in the
+[research direction](research-direction.md) is one way to test whether
+collection or filtering is justified before committing to either: train on all
+eligible demonstrations, a filtered subset, and a size-matched random subset,
+holding training setup and evaluation scenes fixed. Augmentation (MimicGen-style
+pose-conditional transforms, UMI end-effector-relative representation) is a
+related option that needs simulation replay and observation/action consistency
+before its outputs can be trusted as training data.
 
 This is a later research decision, not a required feature of the review tool.
 

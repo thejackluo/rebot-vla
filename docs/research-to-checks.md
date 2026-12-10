@@ -57,6 +57,53 @@ That needs compatible expert actions, a working policy baseline, grouped
 held-out evaluation, and comparisons between unfiltered, filtered, and
 size-matched random subsets. No such improvement is established by these checks.
 
+## Smoothness is not a quality score yet
+
+**Report observation (December 2 journal):** the checker catches synthetic
+defects, but a threshold on real demonstrations is still unknown. A quick
+correction after a missed grasp can produce the same spike that a smoothness
+score would flag as noise, when that recovery may be exactly the motion to
+learn.
+
+**Report observation (CuraEval):** a frequency-based position score ranked the
+square-task demonstrations almost the same way episode length did. Jack is
+checking whether a jerk-style score has the same problem — whether it is really
+measuring a distinct quality or mostly reproducing duration.
+
+**Implemented evidence:** the checker detects concrete defects (duplicate
+timestamps, null actions, truncated vectors) on controlled copies. It does not
+emit a demonstration-quality or smoothness cutoff.
+
+**What is open:** any smoothness cutoff needs calibration against real
+demonstrations. A useful check would replay the same path at two speeds and add
+a small wobble to see which change moves the score more, and whether a cutoff
+drops bad motion or mostly one operator's episodes. None of this is implemented.
+
+## Diversity and covariate shift
+
+**Report observation (November 18 and December 1 journals):** the smoothest
+demonstrations can all start from the same narrow condition, so keeping only
+them may train a policy that fails when the object starts near an edge.
+Separately, RoboMimic shows that two groups finishing the same task can still
+train very different policies; when a demonstrator reaches too far, the next
+image already differs from anything the policy saw in training (covariate shift).
+
+**What this changes about "good" data:** a recording that passes integrity
+checks is not automatically a useful demonstration. Whether the operator
+succeeded and whether a policy learns anything transferable from the run are
+different questions. Coverage of starting positions and recoveries matters as
+much as validity.
+
+**Implemented evidence:** the pipeline preserves source identity and per-channel
+semantics so that coverage and selection decisions can later be made on honest
+metadata rather than on silently merged vectors. Nothing yet measures diversity
+of initial states or recovery coverage.
+
+**What remains research:** separating variation that teaches the policy from
+variation that is operator noise, and selecting or augmenting demonstrations
+accordingly. See the [research direction](planning/research-direction.md) for
+the proposed three-way selective-training comparison and augmentation thinking.
+
 ## Component testing before system integration
 
 **Report observation:** small independently tested modules make integration
@@ -95,6 +142,9 @@ channel semantics would be needed for that separate overlay.
 - **Learning Point 1:** numeric traces, integrity results, and controlled-copy faults.
 - **Learning Point 2:** preserved units/clock/channel distinctions; explicitly
   identify transferability as a question, not an experimentally validated result.
+- **Current research direction:** the selective-demonstration question, the
+  three-way experiment, and the diffusion-policy baseline in
+  [the research direction](planning/research-direction.md).
 - **Future Plans:** testing the already integrated workflow on actual team
   recordings, then the [VLA baseline plan](planning/vla-roadmap.md).
 
