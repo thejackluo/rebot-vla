@@ -5,6 +5,8 @@
 The [four milestones](../milestones/readme.md) summarize the implemented tooling.
 Start with [progress](progress.md) for current results and open checks, and the
 [service contract](../data/parallel-contract.md) for exact interfaces.
+The [VLA roadmap](vla-roadmap.md) provides the concrete next steps for a real
+model baseline; the story catalog below preserves the original broader backlog.
 
 The R00–R17 catalog retains the original review rationale, test cases, and future
 scope. Several first-release items are implemented now; read their descriptions
