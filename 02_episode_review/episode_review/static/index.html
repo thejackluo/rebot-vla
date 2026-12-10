@@ -78,9 +78,28 @@
 
       <details id="trace-details" class="disclosure trace-details">
         <summary>Robot signals <span class="muted">State &amp; action traces</span></summary>
-        <p class="hint">Each channel uses its own vertical scale. Units and missing samples are preserved.</p>
+        <p id="trace-semantics" class="hint"></p>
+        <div class="trace-controls">
+          <label for="trace-channel">Channel
+            <select id="trace-channel"><option value="">All channels</option></select>
+          </label>
+          <span class="hint">Shared episode time. Click a plot to seek the video.</span>
+        </div>
         <div id="trace-legend" class="trace-legend"></div>
-        <canvas id="trace-canvas" width="900" height="260" role="img" aria-label="Named state and action traces, with individual channel units, over episode time in seconds"></canvas>
+        <p id="trace-interval" class="hint"></p>
+        <canvas id="trace-canvas" width="900" height="260" role="img" aria-label="State and action curves with numeric axes, source units, and a shared video playhead"></canvas>
+        <div class="summary trace-readout">
+          <h3>Values near the playhead</h3>
+          <p class="hint">Recorded samples only, not interpolated values or image-derived poses. Sample time and cursor offset remain visible.</p>
+          <div id="trace-values"></div>
+        </div>
+      </details>
+
+      <details id="data-contract-details" class="disclosure">
+        <summary>One data contract <span class="muted">Source → episode bundle → review evidence</span></summary>
+        <p class="hint">Different recordings use the same fields without losing source identity, clocks, channel units, or missing capabilities.</p>
+        <div id="contract-summary" class="summary"></div>
+        <button id="download-episode-bundle" type="button" class="secondary">Download this episode bundle JSON</button>
       </details>
     </section>
 
@@ -206,6 +225,17 @@
         <button id="run-validation" type="button">Run validation</button>
       </div>
       <p class="section-intro">Inspect recording integrity. Task outcomes and label approval are reviewed separately.</p>
+      <details id="research-checks" class="disclosure research-checks">
+        <summary>Why these checks? <span class="muted">Connections to the semester report</span></summary>
+        <p class="hint">These links use the learning points in the supplied report, not independently verified research-journal citations.</p>
+        <ul class="research-links">
+          <li><strong>Timing and sampling rates.</strong> The timing check looks for repeated/backward timestamps and gaps using each stream's own declared rate, not camera FPS. It does not prove camera/joint synchronization.</li>
+          <li><strong>Usable action representations.</strong> Schema and finite-value checks expose incompatible vector shapes and invalid values. The data contract preserves joint order, units, and source clocks rather than guessing another arm's mapping.</li>
+          <li><strong>Clean recording ≠ successful task.</strong> Integrity, human-observed outcome, annotation approval, and training eligibility remain separate. A passing checker cannot confirm a successful grasp.</li>
+          <li><strong>Test components before integration.</strong> Controlled faults change independent copies and match expected codes to injected samples. A detection is evidence about checker behavior, not damage to the public recording.</li>
+          <li><strong>Cross-arm transfer is future work.</strong> Units and conventions are recorded here; unverified physical limits, tracking, and end-effector geometry remain blocked or skipped. No image-space joint positions are inferred.</li>
+        </ul>
+      </details>
       <details class="validation-options">
         <summary>Validation configuration</summary>
         <label for="validation-config">Config JSON (optional)

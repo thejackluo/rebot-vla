@@ -81,6 +81,18 @@ class DesignTests(unittest.TestCase):
         }
         self.assertTrue(required.issubset(set(self.document.ids)))
 
+    def test_signal_provenance_and_research_links_remain_explicit(self):
+        required = {
+            "trace-channel", "trace-semantics", "trace-values", "trace-interval",
+            "data-contract-details", "contract-summary", "download-episode-bundle",
+            "research-checks",
+        }
+        self.assertTrue(required.issubset(set(self.document.ids)))
+        self.assertIn("not independently verified research-journal citations", self.html)
+        self.assertIn("No image-space joint positions are inferred", self.html)
+        self.assertIn("Signal meaning is not verified", self.js)
+        self.assertIn("Locate in recording", self.js)
+
     def test_no_remote_fonts_or_tiny_explicit_font_sizes(self):
         self.assertNotIn("@import", self.css)
         self.assertNotIn("@font-face", self.css)

@@ -394,6 +394,7 @@
   // ---------------------------------------------------------------- rendering
   function renderAll() {
     renderMeta();
+    renderContract();
     renderSimulationMeta();
     renderCameras();
     renderInstruction();
@@ -544,6 +545,44 @@
         </button>`,
       )
       .join("");
+  }
+
+  function renderContract() {
+    const bundle = state.bundle;
+    if (!bundle) return;
+    const source = bundle.source || {};
+    const streamRows = Object.entries(bundle.streams || {}).map(([name, stream]) => {
+      const samples = Array.isArray(stream.samples) ? stream.samples : [];
+      const times = samples.map((sample) => traceNumber(sample?.t_s)).filter((t) => t !== null);
+      const first = times.length ? times[0] : null;
+      const last = times.length ? times[times.length - 1] : null;
+      const channels = (stream.names || []).map((channel, i) =>
+        `${channel} [${stream.units?.[i] ?? "unit not declared"}]`).join(", ");
+      return `<tr><th scope="row">${esc(name)}<br><span class="muted">${esc(!stream.semantics || stream.semantics === "unknown" ? "meaning not verified" : stream.semantics)}</span></th><td>${samples.length}</td>
+        <td>${esc(channels)}</td><td>${esc(stream.clock_id ?? "not declared")}<br>${esc(fmt(stream.nominal_rate_hz))} Hz</td>
+        <td>${esc(fmt(first, 3))} → ${esc(fmt(last, 3))} s<br><span class="muted">original sample order</span></td></tr>`;
+    }).join("");
+    const recordings = state.episodes.map((episode, index) => `
+      <tr class="${episode.episode_key === state.episodeKey ? "current-recording" : ""}">
+        <td>${String(index + 1).padStart(2, "0")}${episode.episode_key === state.episodeKey ? " · selected" : ""}</td>
+        <td class="mono">${esc(episode.episode_key)}</td><td>${esc(episode.source_id ?? "not declared")}</td>
+        <td>${esc(fmt(episode.duration_s))} s</td><td>${esc(episode.outcome || "unknown")}</td></tr>`).join("");
+    $("contract-summary").innerHTML = `
+      <p class="contract-flow"><strong>${esc(source.kind || "source")} source</strong> → adapter → <strong>${esc(bundle.schema_version)}</strong> episode bundle → recording checks + review records → export manifest</p>
+      <p>Selected episode <span class="mono">${esc(bundle.episode_key)}</span><br>
+        Source <strong>${esc(source.source_id)}</strong> · population ${esc(source.population)} · permissions ${esc(source.permissions)}<br>
+        Revision <span class="mono">${esc(source.revision)}</span></p>
+      <h3>Streams in this recording</h3>
+      <table><thead><tr><th>Stream</th><th>Samples</th><th>Ordered channels &amp; units</th><th>Clock &amp; declared rate</th><th>First → last time</th></tr></thead>
+        <tbody>${streamRows || '<tr><td colspan="5">No robot streams declared. Video-only review remains available.</td></tr>'}</tbody></table>
+      <p>${Array.isArray(bundle.cameras) ? bundle.cameras.length : 0} camera descriptors ·
+        ${Array.isArray(bundle.quality_events) ? bundle.quality_events.length : 0} source quality events.
+        Unknown semantics remain unverified metadata, not missing sample values.</p>
+      <h3>Registered recordings</h3>
+      <p class="hint">Select a recording from the index to inspect its own bundle. Summary rows do not imply that every episode has been reviewed.</p>
+      <table class="contract-recordings"><thead><tr><th>Recording</th><th>Episode key</th><th>Source</th><th>Duration</th><th>Outcome</th></tr></thead><tbody>${recordings}</tbody></table>
+      <p class="hint">The adapter registry also supports collector CSV, simulation exports, video-only descriptors, and explicit synthetic fixtures.
+        Support for a format is not proof of verified real-world compatibility or cross-arm transfer.</p>`;
   }
 
   function populateEpisodeSelect() {
@@ -948,9 +987,9 @@
                 <td>${esc(check.check_id)}</td>
                 <td>${check.required ? "yes" : "no"}</td>
                 <td class="${statusClass(check.state)}">${esc(check.state)}</td>
-                <td class="${statusClass(check.severity)}">${esc(check.severity ?? "null")}</td>
+                <td class="${statusClass(check.severity)}">${esc(check.severity ?? "not evaluated")}</td>
                 <td>${esc(check.reason || "")}</td>
-                <td class="mono">${esc(JSON.stringify(check.metrics || {}))}</td>
+                <td><details class="check-metrics"><summary>Inspect measurements</summary><pre class="mono">${esc(JSON.stringify(check.metrics || {}, null, 2))}</pre></details></td>
               </tr>`,
             )
             .join("")}
@@ -988,7 +1027,10 @@
             <div class="list-item ${review?.payload?.decision === "accepted" ? "approved" : review?.payload?.decision === "rejected" ? "rejected" : "unreviewed"}">
               <div class="top">
                 <span class="title">${esc(ref.checkId)} / ${esc(finding.code)}</span>
-                <button type="button" class="secondary" data-finding-index="${index}">Review</button>
+                <span class="row wrap finding-buttons"><button type="button" class="secondary" data-finding-index="${index}">Review</button>
+                ${finding.interval && traceNumber(finding.interval.start_s) !== null
+                  && finding.interval.start_s >= 0 && finding.interval.start_s < traceDuration(state.bundle)
+                  ? `<button type="button" class="secondary" data-locate-finding="${index}">Locate in recording</button>` : ""}</span>
               </div>
               <div>${esc(finding.message || "")}</div>
               <div class="sub">stream ${esc(finding.stream ?? "null")} · ${esc(interval)} · ${esc(measurement)} · disposition ${esc(review?.payload?.decision || "not reviewed")}</div>
@@ -1212,43 +1254,142 @@
     $("play-pause").textContent = state.playing ? "Pause" : "Play";
   }
 
-  // ---------------------------------------------------------------- traces
+  // ------------------------------------------------------------ trace data
+  // These helpers preserve source order and never repair or interpolate values.
+  function traceNumber(value) {
+    return typeof value === "number" && Number.isFinite(value) ? value : null;
+  }
+
+  function traceGroups(bundle) {
+    const groups = new Map();
+    Object.entries(bundle?.streams || {}).forEach(([streamName, stream]) => {
+      const names = Array.isArray(stream?.names) ? stream.names : [];
+      names.forEach((name, index) => {
+        const unit = stream.units?.[index] ?? null;
+        const clock = stream.clock_id ?? null;
+        // Sharing a plot is meaningful only for the same named channel, unit,
+        // and declared clock. This is a visual comparison, not tracking validation.
+        const comparable = Boolean(unit && unit !== "unknown" && clock && clock !== "unknown");
+        const key = JSON.stringify([name, unit, comparable ? clock : [streamName, clock]]);
+        if (!groups.has(key)) groups.set(key, { key, name, unit, clock, series: [] });
+        groups.get(key).series.push({
+          streamName, index, semantics: stream.semantics ?? "unknown",
+          rate: traceNumber(stream.nominal_rate_hz),
+          samples: Array.isArray(stream.samples) ? stream.samples : [],
+        });
+      });
+    });
+    return [...groups.values()];
+  }
+
+  function tracePoints(series, duration) {
+    const points = [];
+    let previous = null;
+    series.samples.forEach((sample) => {
+      const t = traceNumber(sample?.t_s);
+      const value = traceNumber(sample?.values?.[series.index]);
+      if (t === null || value === null || t < 0 || t > duration) {
+        previous = null;
+        return;
+      }
+      const frame = traceNumber(sample.frame_index);
+      const dt = previous ? t - previous.t : null;
+      const rateGap = previous && series.rate > 0 && dt > 1.5 / series.rate + 1e-9;
+      const indexGap = previous && Number.isInteger(frame) && Number.isInteger(previous.frame)
+        && frame !== previous.frame + 1;
+      const point = {
+        t, value, frame, sampleId: sample.sample_id ?? null,
+        breakBefore: !previous || dt <= 0 || Boolean(rateGap || indexGap),
+      };
+      points.push(point);
+      previous = point;
+    });
+    return points;
+  }
+
+  function traceSampleNear(series, time, duration) {
+    let nearest = null;
+    tracePoints(series, duration).forEach((point) => {
+      // Prefer the first source sample at a midpoint; decimal roundoff should
+      // not choose a later sample merely because 0.1 differs in the last bit.
+      if (!nearest || Math.abs(point.t - time) < Math.abs(nearest.t - time) - 1e-12) nearest = point;
+    });
+    if (!nearest) return null;
+    const offset = nearest.t - time;
+    // Do not display a stale value as current across a known-rate recording gap.
+    if (series.rate > 0 && Math.abs(offset) > 0.75 / series.rate + 1e-9) return null;
+    return { ...nearest, offset };
+  }
+
+  function traceDuration(bundle) {
+    const declared = traceNumber(bundle?.duration_s);
+    if (declared !== null && declared > 0) return declared;
+    let end = 0;
+    Object.values(bundle?.streams || {}).forEach((stream) => {
+      (Array.isArray(stream?.samples) ? stream.samples : []).forEach((sample) => {
+        const t = traceNumber(sample?.t_s);
+        if (t !== null && t > end) end = t;
+      });
+    });
+    return end > 0 ? end : 1;
+  }
+
+  // --------------------------------------------------------- trace drawing
   function drawTraces() {
     const canvas = $("trace-canvas");
     const legend = $("trace-legend");
     const bundle = state.bundle;
-    const streams = bundle?.streams || {};
-    const entries = [];
-    Object.entries(streams).forEach(([streamName, stream]) => {
-      const names = Array.isArray(stream.names) ? stream.names : [];
-      const units = Array.isArray(stream.units) ? stream.units : [];
-      names.forEach((name, index) => {
-        entries.push({
-          streamName,
-          name,
-          unit: units[index] ?? null,
-          semantics: stream.semantics ?? "unknown",
-          samples: Array.isArray(stream.samples) ? stream.samples : [],
-          index,
-        });
-      });
-    });
-
-    legend.innerHTML = entries.length
-      ? entries
-          .map(
-            (entry, index) =>
-              `<span><span class="swatch" style="background:${TRACE_COLORS[index % TRACE_COLORS.length]}"></span>${esc(entry.streamName)}/${esc(entry.name)} [${esc(entry.unit ?? "unit unknown")}] · ${esc(entry.semantics)}</span>`,
-          )
-          .join("")
+    const allGroups = traceGroups(bundle);
+    const selector = $("trace-channel");
+    const previousSelection = selector.value;
+    const optionHtml = '<option value="">All channels</option>' + allGroups.map((group) =>
+      `<option value="${esc(group.key)}">${esc(group.name)} [${esc(group.unit ?? "unit not declared")}] · ${esc(group.clock ?? "clock not declared")}</option>`).join("");
+    // Avoid replacing a focused dropdown on every video timeupdate.
+    const optionKey = allGroups.map((group) => group.key).join("\n");
+    if (selector.dataset.optionKey !== optionKey) {
+      selector.innerHTML = optionHtml;
+      selector.dataset.optionKey = optionKey;
+      selector.value = allGroups.some((group) => group.key === previousSelection) ? previousSelection : "";
+    }
+    const groups = allGroups.filter((group) => !selector.value || group.key === selector.value);
+    const streamNames = [...new Set(groups.flatMap((group) => group.series.map((series) => series.streamName)))];
+    const colorFor = (name) => TRACE_COLORS[
+      name === "state" ? 0 : name === "action" ? 1 : name === "leader" ? 2 : 3];
+    const unverified = [...new Set(allGroups.flatMap((group) =>
+      group.series.filter((series) => series.semantics === "unknown").map((series) => series.streamName)))];
+    $("trace-semantics").textContent = !allGroups.length
+      ? "No numeric robot channels are declared. Annotation-only review remains available."
+      : unverified.length
+      ? `Signal meaning is not verified for ${unverified.join(", ")}. Samples are present, but the source does not establish measured position versus commanded target. Curves alone do not prove tracking or synchronization.`
+      : "Signal meanings are declared by the source; this is not an independent calibration check.";
+    legend.innerHTML = streamNames.length ? streamNames.map((name) =>
+      `<span><span class="swatch ${name === "action" ? "dashed" : ""}" style="color:${colorFor(name)};background:${colorFor(name)}"></span>${esc(name === "state" ? "Recorded observation (state)" : name === "action" ? "Recorded action (action)" : name)}</span>`).join("")
       : '<span class="hint">No named robot streams. Annotation-only mode is available.</span>';
+
+    const duration = traceDuration(bundle);
+    const start = num($("label-start").value);
+    const end = num($("label-end").value);
+    const interval = start !== null && end !== null && start >= 0 && start < end && end <= duration
+      ? { start, end } : null;
+    $("trace-interval").textContent = interval
+      ? `Shaded editor interval: ${fmt(start, 3)}–${fmt(end, 3)} s. Shading is a selection, not approval. Each channel has its own vertical scale; paired curves share that channel's units and clock.`
+      : "Each channel has its own vertical scale. Curves share a plot only when channel name, source units, and declared clock agree.";
+    $("trace-values").innerHTML = groups.length ? `<table><thead><tr><th>Channel / unit</th><th>Stream</th><th>Nearest recorded value</th></tr></thead><tbody>${
+      groups.flatMap((group) => group.series.map((series) => {
+        const point = traceSampleNear(series, state.episodeTime, duration);
+        const value = point
+          ? `${esc(fmt(point.value, 2))}<span class="sample-time">sample ${esc(point.sampleId ?? "ID not declared")} · t=${esc(fmt(point.t, 3))} s · Δt=${esc(fmt(Math.abs(point.offset) < 0.0005 ? 0 : point.offset, 3))} s${series.rate > 0 ? "" : " · nominal rate not declared"}</span>`
+          : '<span class="muted">No nearby valid sample (missing value or recording gap).</span>';
+        return `<tr><th scope="row">${esc(group.name)}<br><span class="muted">${esc(group.unit ?? "unit not declared")}</span></th><td>${esc(series.streamName)}</td><td>${value}</td></tr>`;
+      })).join("")
+    }</tbody></table>` : '<p class="hint">No numeric samples to display.</p>';
 
     const rect = canvas.getBoundingClientRect();
     // Hidden disclosures have no layout yet; draw at the real size on toggle.
     if (rect.width === 0) return;
     const width = Math.round(rect.width);
-    const rowHeight = 84;
-    const height = Math.max(150, entries.length * rowHeight + 76);
+    const rowHeight = 142;
+    const height = Math.max(150, groups.length * rowHeight + 76);
     const dpr = window.devicePixelRatio || 1;
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
@@ -1259,80 +1400,92 @@
     ctx.fillStyle = CHART_THEME.paper;
     ctx.fillRect(0, 0, width, height);
 
-    if (!entries.length) {
+    if (!groups.length) {
       ctx.fillStyle = CHART_THEME.muted;
       ctx.font = CHART_THEME.font;
       ctx.fillText("No robot streams — annotation-only mode remains usable.", 18, 32);
       return;
     }
 
-    const pad = { left: 16, right: 74, top: 34, bottom: 36 };
+    const pad = { left: 62, right: 18, top: 40, bottom: 36 };
     const plotWidth = width - pad.left - pad.right;
-    const duration =
-      state.duration ??
-      Math.max(
-        0.001,
-        ...entries.flatMap((entry) =>
-          entry.samples.map((sample) => num(sample.t_s)).filter((value) => value !== null),
-        ),
-      );
-
+    if (plotWidth <= 0) return;
+    canvas.dataset.plotLeft = String(pad.left);
+    canvas.dataset.plotRight = String(width - pad.right);
     ctx.font = CHART_THEME.font;
-    entries.forEach((entry, row) => {
+    groups.forEach((group, row) => {
       const top = pad.top + row * rowHeight;
-      const bottom = top + 70;
-      const plotTop = top + 36;
-      const values = entry.samples
-        .map((sample) => num(sample.values?.[entry.index]))
-        .filter((value) => value !== null);
-      let min = values.length ? Math.min(...values) : 0;
-      let max = values.length ? Math.max(...values) : 1;
+      const bottom = top + rowHeight - 12;
+      const plotTop = top + 34;
+      const seriesPoints = group.series.map((series) => ({ series, points: tracePoints(series, duration) }));
+      let min = Infinity;
+      let max = -Infinity;
+      seriesPoints.forEach(({ points }) => points.forEach((point) => {
+        min = Math.min(min, point.value);
+        max = Math.max(max, point.value);
+      }));
+      const hasValues = min !== Infinity;
+      if (!hasValues) { min = 0; max = 1; }
       if (min === max) {
         min -= 0.5;
         max += 0.5;
       }
-      ctx.strokeStyle = CHART_THEME.line;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(pad.left, bottom);
-      ctx.lineTo(width - pad.right, bottom);
-      ctx.stroke();
-
+      const xFor = (t) => pad.left + t / duration * plotWidth;
+      const yFor = (value) => bottom - (value - min) / (max - min) * (bottom - plotTop);
+      if (interval) {
+        ctx.fillStyle = themeValue("--warn-bg");
+        ctx.fillRect(xFor(start), plotTop, xFor(end) - xFor(start), bottom - plotTop);
+      }
       ctx.fillStyle = CHART_THEME.ink;
       ctx.font = CHART_THEME.font;
-      ctx.fillText(`${entry.streamName} / ${entry.name}`, pad.left, top + 12);
-      ctx.fillStyle = CHART_THEME.muted;
-      ctx.fillText(`[${entry.unit ?? "unit unknown"}]`, pad.left, top + 28);
-
-      const color = TRACE_COLORS[row % TRACE_COLORS.length];
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      let drawing = false;
-      entry.samples.forEach((sample) => {
-        const t = num(sample.t_s);
-        const value = num(sample.values?.[entry.index]);
-        if (t === null || value === null) {
-          drawing = false;
-          return;
-        }
-        const x = pad.left + (clamp(t, 0, duration) / duration) * plotWidth;
-        const y = bottom - ((value - min) / (max - min)) * (bottom - plotTop - 4) - 2;
-        if (!drawing) {
-          ctx.moveTo(x, y);
-          drawing = true;
-        } else {
-          ctx.lineTo(x, y);
+      ctx.fillText(`${group.name} [${group.unit ?? "unit not declared"}]`, pad.left, top + 16);
+      ctx.setLineDash([]);
+      for (let tick = 0; tick <= 2; tick++) {
+        const value = min + (max - min) * tick / 2;
+        const y = yFor(value);
+        ctx.strokeStyle = CHART_THEME.line;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(width - pad.right, y);
+        ctx.stroke();
+        ctx.fillStyle = CHART_THEME.muted;
+        ctx.font = CHART_THEME.mono;
+        ctx.textAlign = "right";
+        ctx.fillText(hasValues ? fmt(value, 1) : "—", pad.left - 8, y + 4);
+      }
+      ctx.textAlign = "left";
+      for (let tick = 0; tick <= 4; tick++) {
+        const x = xFor(duration * tick / 4);
+        ctx.strokeStyle = CHART_THEME.line;
+        ctx.beginPath();
+        ctx.moveTo(x, plotTop);
+        ctx.lineTo(x, bottom);
+        ctx.stroke();
+      }
+      seriesPoints.forEach(({ series, points }) => {
+        ctx.strokeStyle = colorFor(series.streamName);
+        ctx.fillStyle = colorFor(series.streamName);
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash(series.streamName === "action" ? [6, 4] : []);
+        ctx.beginPath();
+        points.forEach((point) => {
+          if (point.breakBefore) ctx.moveTo(xFor(point.t), yFor(point.value));
+          else ctx.lineTo(xFor(point.t), yFor(point.value));
+        });
+        ctx.stroke();
+        ctx.setLineDash([]);
+        // A marker is an actual nearby sample, never an interpolated estimate.
+        const point = traceSampleNear(series, state.episodeTime, duration);
+        if (point) ctx.fillRect(xFor(point.t) - 2.5, yFor(point.value) - 2.5, 5, 5);
+        if (points.length === 1) {
+          ctx.fillRect(xFor(points[0].t) - 2, yFor(points[0].value) - 2, 4, 4);
         }
       });
-      ctx.stroke();
-
-      ctx.fillStyle = CHART_THEME.muted;
-      ctx.font = CHART_THEME.mono;
-      ctx.textAlign = "right";
-      ctx.fillText(fmt(max, 2), width - 8, plotTop + 8);
-      ctx.fillText(fmt(min, 2), width - 8, bottom);
-      ctx.textAlign = "left";
+      if (!hasValues) {
+        ctx.fillStyle = CHART_THEME.muted;
+        ctx.fillText("No finite samples in this episode range.", pad.left + 8, plotTop + 20);
+      }
     });
 
     const playheadX = pad.left + (clamp(state.episodeTime, 0, duration) / duration) * plotWidth;
@@ -1346,11 +1499,12 @@
     ctx.font = CHART_THEME.mono;
     ctx.fillText(`${fmt(state.episodeTime, 3)} s`, clamp(playheadX + 4, pad.left, width - 96), 16);
     ctx.fillStyle = CHART_THEME.muted;
-    ctx.fillText("0", pad.left, height - 8);
+    for (let tick = 0; tick <= 4; tick++) {
+      ctx.textAlign = tick === 0 ? "left" : tick === 4 ? "right" : "center";
+      ctx.fillText(fmt(duration * tick / 4, 2), pad.left + plotWidth * tick / 4, height - 26);
+    }
     ctx.textAlign = "center";
     ctx.fillText(plotWidth < 220 ? "Time (s)" : "Episode time (s)", pad.left + plotWidth / 2, height - 8);
-    ctx.textAlign = "right";
-    ctx.fillText(fmt(duration, 2), width - pad.right, height - 8);
     ctx.textAlign = "left";
   }
 
@@ -2581,6 +2735,7 @@
     const plan = run.plan || {};
     const blockers = Array.isArray(run.blockers) ? run.blockers : [];
     const validation = run.action_validation || {};
+    const steps = Array.isArray(plan.steps) ? plan.steps : [];
     box.innerHTML = `
       <p>Mode <span class="badge badge-warn">${esc(run.mode)}</span> · execution_allowed <strong>${esc(String(run.execution_allowed))}</strong> · episode ${esc(run.episode_key ?? "null")} · run <span class="mono">${esc(run.run_id)}</span></p>
       <p>Plan status <span class="${statusClass(plan.status)}">${esc(plan.status || "unknown")}</span> · plan_id <span class="mono">${esc(plan.plan_id || "")}</span> · action_validation <span class="${statusClass(validation.state)}">${esc(validation.state || "unknown")}</span></p>
@@ -2590,8 +2745,18 @@
           ? `<ul>${blockers.map((blocker) => `<li><strong>${esc(blocker.code)}</strong>: ${esc(blocker.message)}</li>`).join("")}</ul>`
           : '<p class="hint">No blockers reported.</p>'
       }
+      <h3>Symbolic steps</h3>
+      <p class="hint">Returned template steps and declared dependencies, not robot motion or a grounded trajectory.</p>
+      ${steps.length ? `<ol class="plan-steps">${steps.map((step) => `
+        <li><strong>${esc(step.step_id)} — ${esc(String(step.skill || "").replaceAll("_", " "))}</strong>
+          <p>${esc(Object.entries(step.arguments || {}).map(([key, value]) => `${key}: ${typeof value === "string" ? value : JSON.stringify(value)}`).join(" · "))}</p>
+          <p class="muted">Depends on: ${esc((step.depends_on || []).join(", ") || "none")}<br>
+          Completion: ${esc((step.completion_conditions || []).join(", ") || "not declared")}</p>
+        </li>`).join("")}</ol>` : '<p class="hint">No symbolic steps were returned.</p>'}
       <p class="hint">Mock output can never become expert supervision or authorize execution. No robot controls are exposed.</p>
-      <pre>${esc(JSON.stringify({ plan, action_validation: validation, mock_action: run.mock_action, blockers }, null, 2))}</pre>`;
+      <details class="disclosure"><summary>Inspect structured run</summary>
+        <pre>${esc(JSON.stringify({ plan, action_validation: validation, mock_action: run.mock_action, blockers }, null, 2))}</pre>
+      </details>`;
   }
 
   async function submitHarness() {
@@ -2758,6 +2923,19 @@
     $("trace-details").addEventListener("toggle", () => {
       if ($("trace-details").open) drawTraces();
     });
+    $("trace-channel").addEventListener("change", drawTraces);
+    $("trace-canvas").addEventListener("click", (event) => {
+      const canvas = $("trace-canvas");
+      const x = event.clientX - canvas.getBoundingClientRect().left;
+      const left = Number(canvas.dataset.plotLeft);
+      const right = Number(canvas.dataset.plotRight);
+      if (Number.isFinite(left) && Number.isFinite(right) && right > left && x >= left && x <= right) {
+        seekEpisode((x - left) / (right - left) * traceDuration(state.bundle));
+      }
+    });
+    $("download-episode-bundle").addEventListener("click", () => {
+      if (state.bundle) downloadJson(`${state.episodeKey}-episode-bundle.json`, state.bundle);
+    });
     $("episode-select").addEventListener("change", (event) => {
       const key = event.target.value;
       requestNavigation(() => loadEpisode(key));
@@ -2798,8 +2976,8 @@
     });
 
     ["label-kind", "label-phase", "label-start", "label-end", "label-meaning", "label-outcome", "label-text"].forEach((id) => {
-      $(id).addEventListener("input", markLabelDirty);
-      $(id).addEventListener("change", markLabelDirty);
+      $(id).addEventListener("input", () => { markLabelDirty(); drawTraces(); });
+      $(id).addEventListener("change", () => { markLabelDirty(); drawTraces(); });
     });
     $("new-label").addEventListener("click", newLabel);
     $("save-label").addEventListener("click", () => saveLabel(false));
@@ -2835,6 +3013,17 @@
       markIdentityDirty();
     });
     $("finding-list").addEventListener("click", (event) => {
+      const locate = event.target.closest("[data-locate-finding]");
+      if (locate) {
+        const interval = state.findings[Number(locate.dataset.locateFinding)]?.finding?.interval;
+        const t = traceNumber(interval?.start_s);
+        if (t !== null && t >= 0 && t < traceDuration(state.bundle)) {
+          $("trace-details").open = true;
+          seekEpisode(t);
+          $("workspace").scrollIntoView({ block: "start" });
+        }
+        return;
+      }
       const button = event.target.closest("[data-finding-index]");
       if (!button) return;
       if (state.findingDirty && !window.confirm("Discard the unsaved finding review?")) return;

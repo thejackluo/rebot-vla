@@ -254,3 +254,12 @@ class LauncherTests(unittest.TestCase):
              str(scripts.parent / "02_episode_review/episode_review/static/app.js")],
             check=True, capture_output=True, text=True,
         )
+
+    @unittest.skipUnless(shutil.which("node"), "Optional signal regressions need Node; the app does not.")
+    def test_browser_signal_regressions(self):
+        scripts = Path(manage.__file__).parent
+        subprocess.run(
+            [shutil.which("node"), str(scripts / "tests/browser_signals.js"),
+             str(scripts.parent / "02_episode_review/episode_review/static/app.js")],
+            check=True, capture_output=True, text=True,
+        )
