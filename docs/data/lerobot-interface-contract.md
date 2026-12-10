@@ -63,7 +63,7 @@ The mapper's copied source stamp does not prove command application time or sync
 
 This is useful raw input, not already a standardized LeRobot demonstration. The five mock joints do not directly match the six-joint ReBot arm profile plus separate gripper. Mapping, camera capture, task labels, and timing must be resolved before claiming a hardware training export.
 
-Jack also confirms Janhavi has an existing collector. Its exact identity relative to this inspected checkout remains unresolved. Reuse its output through the [pipeline adapter](../../01_data_pipeline/SPEC.md); do not replace it with a new recorder or assume it shares this CSV schema without inspecting a sample.
+Jack also confirms Janhavi has an existing collector. Its exact identity relative to this inspected checkout remains unresolved. Reuse its output through the [pipeline adapter](../../01_data_pipeline/readme.md); do not replace it with a new recorder or assume it shares this CSV schema without inspecting a sample.
 
 ## Adapter → native features
 

@@ -29,7 +29,7 @@ Provide a small raw export, ordered channels, units, actual command meanings, ca
 
 Jack confirms Janhavi already has a data collector. Treat it as an upstream module to integrate, not work to duplicate. Request its path/version and a minimal export; establish whether it is the locally inspected `data-collect` checkout or a separate producer before assigning its adapter.
 
-Intended handoff: Janhavi's collector/recording team → [`data_pipeline`](../../01_data_pipeline/SPEC.md) → [`data_checker`](../../03_validation_harness/SPEC.md) → [`episode_review`](../../02_episode_review/SPEC.md) → approved export → policy owners. Source availability/capabilities remain explicit while public data supports the initial implementation.
+Intended handoff: Janhavi's collector/recording team → [`data_pipeline`](../../01_data_pipeline/readme.md) → [`data_checker`](../../03_validation_harness/readme.md) → [`episode_review`](../../02_episode_review/readme.md) → approved export → policy owners. Source availability/capabilities remain explicit while public data supports the initial implementation.
 
 ### Achyut's research ↔ Jack's tools
 

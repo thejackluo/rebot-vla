@@ -21,7 +21,7 @@ The supplied arm snapshot and local recorder checkout remain untouched. `theAuto
 
 ## Where implementation starts
 
-Use [the four milestone assignments](../milestones/README.md) and [frozen boundary](../data/parallel-contract.md) as the implementation authority. Freeze one shared baseline, then launch four isolated worker branches against the fixture. The [story roadmap](roadmap.md) is supporting code-review/history/future context.
+Use [the four milestone assignments](../milestones/readme.md) and [frozen boundary](../data/parallel-contract.md) as the implementation authority. Freeze one shared baseline, then launch four isolated worker branches against the fixture. The [story roadmap](roadmap.md) is supporting code-review/history/future context.
 
 The code-review pass reproduced the fixture CLI and exposed edge-case defects, but no implementation is complete merely because an ad-hoc probe ran. Gates below remain high-level summaries; milestone acceptance tests and the final composition gate govern completion.
 
@@ -35,7 +35,7 @@ The code-review pass reproduced the fixture CLI and exposed edge-case defects, b
 
 Milestone 2 owns final actual-service/public-data wiring and demo evidence after the four branches are available. It is component-ready after independent tests, but not complete until that integration/browser stage passes. Simulation is an input adapter contract inside Milestone 1, not a separate simulator-building milestone.
 
-Canonical assignments live under [`docs/milestones/`](../milestones/README.md), named milestone-N-component-name.md. Numbered folders own code; local SPEC.md files are pointers. No workers have been launched by this documentation pass.
+Canonical assignments live under [`docs/milestones/`](../milestones/readme.md), named milestone-N-component-name.md. Numbered folders own code; local readme.md files are pointers. No workers have been launched by this documentation pass.
 
 ## Build order and gates
 
@@ -152,15 +152,15 @@ Use four isolated worktrees from one frozen baseline and the ownership in the mi
 - Three real-data adapter defects fixed: `meta/tasks.parquet` stores task text as the pandas index; source hash keys mixed `\` and `/`; camera `has_audio` was never read from publisher metadata.
 - Milestone 3 merged: 54 tests (1 skip) after malformed-token/config/camera/quality-event/legacy hardening; `run_fault_suite` detects all three injected cases on the shared fixture and on the real episode with the input unchanged; timing uses each stream’s `nominal_rate_hz`; null camera `has_audio` accepted.
 - Milestone 4 merged: 100 tests; real pinned instruction binds to the approved annotation and returns `needs_grounding`, steps `s1`–`s6`, `execution_allowed=false`. Native data exposes no semantic `task_id`, so a null publisher ID is allowed when request/annotation carry the project identity.
-- Milestone 2 is in its own audit plus composed-demo stage (fault runner, export reopening, `--demo`, integration runner, `DEMO.md`); it is not yet merged.
+- Milestone 2 is in its own audit plus composed-demo stage (fault runner, export reopening, `--demo`, integration runner, `demo.md`); it is not yet merged.
 - Root dependencies now include the tested FastAPI/Uvicorn/httpx/multipart stack and optional `huggingface_hub`; the conda environment remains the one-command setup.
-- Evidence: [Milestone 1 demo input](../../01_data_pipeline/DEMO_INPUT.md), per-component HANDOFF files, real dataset retained only in an external temp directory. Browser playback, microphone capture, and the final visual walkthrough remain unverified.
+- Evidence: [Milestone 1 demo input](../../01_data_pipeline/demo-input.md), per-component HANDOFF files, real dataset retained only in an external temp directory. Browser playback, microphone capture, and the final visual walkthrough remain unverified.
 - Next action: merge Milestone 2, run all four suites plus the real composed integration runner, then remove the obsolete commit plan.
 
 ### Four parallel milestone dispatch specification
 
 - Consolidated implementation authority into exactly four `docs/milestones/milestone-N-component-name.md` files, based on the original component specs.
-- Component-local SPEC.md files are now navigation-only. Numbered folders contain normal Python package names when implemented.
+- Component-local readme.md files are now navigation-only. Numbered folders contain normal Python package names when implemented.
 - Added frozen `rebot.parallel/1` method/wire/HTTP boundaries and a shared synthetic fixture so four workers can start independently without changing shared files.
 - Fixed first-release stack/scope, read sets, file ownership, tests, handoff requirements, and an integrator-only composition gate.
 - Added a proposed commit plan; no commits, worktrees, models, or implementation agents were launched.
@@ -207,7 +207,7 @@ Use four isolated worktrees from one frozen baseline and the ownership in the mi
 
 ### Component folders and approved defaults
 
-- Created local `SPEC.md` files in `01_data_pipeline/`, `02_episode_review/`, existing `03_validation_harness/`, and `04_vla_harness/`.
+- Created local `readme.md` files in `01_data_pipeline/`, `02_episode_review/`, existing `03_validation_harness/`, and `04_vla_harness/`.
 - Consolidated audio/action labels and human error review into the episode workbench; ingestion/storage/export into the pipeline; isolated validation into the existing checker.
 - Recorded Jack's approval of manual text plus optional audio, simple phase labels, camera switching, and manual task-error review.
 - Integrated Janhavi's collector as an existing upstream producer; exact identity relative to `data-collect` and its export sample are still unresolved.

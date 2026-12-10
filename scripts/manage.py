@@ -131,7 +131,7 @@ def prepare_dataset(root: Path, data_root: Path, sources: Path, local_only: bool
                 "Dataset is not ready:\n" + json.dumps(report, indent=2)
                 + "\nNo replacement sources configuration was published. "
                 "Check access/network conditions. For an existing download use "
-                "--local-only --data-root PATH. See scripts/README.md for downloader troubleshooting."
+                "--local-only --data-root PATH. See scripts/readme.md for downloader troubleshooting."
             )
         if not pending.is_file():
             raise LauncherError("Preparation reported success but did not write its source registration.")

@@ -34,7 +34,7 @@ class DesignTests(unittest.TestCase):
         cls.html = (STATIC / "index.html").read_text(encoding="utf-8")
         cls.css = (STATIC / "styles.css").read_text(encoding="utf-8")
         cls.js = (STATIC / "app.js").read_text(encoding="utf-8")
-        cls.design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
+        cls.design = (ROOT / "design.md").read_text(encoding="utf-8")
         cls.document = Document()
         cls.document.feed(cls.html)
 

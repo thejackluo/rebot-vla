@@ -2,7 +2,7 @@
 
 Status: specified. No tested checkpoint, working model environment, or model results are available.
 
-Implementation owner: [`04_vla_harness/SPEC.md`](../../04_vla_harness/SPEC.md), including future prompt decomposition rather than a separate language-control application.
+Implementation owner: [`04_vla_harness/readme.md`](../../04_vla_harness/readme.md), including future prompt decomposition rather than a separate language-control application.
 
 ## Objective
 

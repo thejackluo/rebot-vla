@@ -17,21 +17,21 @@ Numbers identify ownership, not a requirement to finish one before starting the 
 4. Keep shared docs/root dependencies under a single integrator. Milestone 2 owns final real-service integration tests in its own folder after merge.
 5. Workers test with local doubles/fixture copies; they do not wait for sibling code or silently substitute production fakes.
 
-The four milestones are implemented and integrated on `main`; this file remains the assignment template for future work. Actual evidence lives in the component `HANDOFF.md`/`DEMO.md` files and [progress](../planning/progress.md).
+The four milestones are implemented and integrated on `main`; this file remains the assignment template for future work. Actual evidence lives in the component `handoff.md`/`demo.md` files and [progress](../planning/progress.md).
 
 ## Copyable worker prompt
 
 Use once per worker, replacing N and the filename:
 
-> Implement only docs/milestones/milestone-N-component-name.md. Read that file, docs/data/parallel-contract.md, and docs/data/parallel-v1.fixture.json first. Follow the exact public signatures and wire fields. Edit only your assigned numbered component root. Do not edit shared/root/sibling/private files, do not launch other agents, and do not invent unseen integration behavior. Start against the frozen fixture and local test doubles. Run your component's run_tests.py, save actual results/skips in HANDOFF.md, and make small scoped commits. If a contract is insufficient, report the exact proposed change instead of silently changing it. Do not claim model, microphone, video, hardware, or end-to-end tests that were not run.
+> Implement only docs/milestones/milestone-N-component-name.md. Read that file, docs/data/parallel-contract.md, and docs/data/parallel-v1.fixture.json first. Follow the exact public signatures and wire fields. Edit only your assigned numbered component root. Do not edit shared/root/sibling/private files, do not launch other agents, and do not invent unseen integration behavior. Start against the frozen fixture and local test doubles. Run your component's run_tests.py, save actual results/skips in handoff.md, and make small scoped commits. If a contract is insufficient, report the exact proposed change instead of silently changing it. Do not claim model, microphone, video, hardware, or end-to-end tests that were not run.
 
-For the Milestone 2 worker, append: “Your first handoff is component-ready only. After sibling merge, resume this same assignment for its real-service integration runner, actual public-data browser demo, DEMO.md, and backup evidence. Do not declare completion using injected doubles.”
+For the Milestone 2 worker, append: “Your first handoff is component-ready only. After sibling merge, resume this same assignment for its real-service integration runner, actual public-data browser demo, demo.md, and backup evidence. Do not declare completion using injected doubles.”
 
 Required additional source reading is listed in the relevant milestone; do not send the entire historical spec archive as another backlog.
 
 ## Common done rule
 
-Each worker first provides independently tested implementation and a HANDOFF.md. Milestone 2 then resumes against the merged real siblings to finish the visual-demo stage; four independent suites alone are not completion.
+Each worker first provides independently tested implementation and a handoff.md. Milestone 2 then resumes against the merged real siblings to finish the visual-demo stage; four independent suites alone are not completion.
 
 The integrated release additionally needs:
 

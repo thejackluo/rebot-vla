@@ -140,4 +140,4 @@ disposable workspace remains outside the repository.
 - The three sibling implementations are merged in this branch; the launcher composes them directly.
 - Integrator review should run the independent suite, the real integration runner on a fresh disposable workspace, and the remaining target-browser playback/microphone checks.
 - Missing sibling implementations remain 503 features rather than fake success; `--demo` refuses to start when a required real service or camera media is missing.
-- Worker scope stayed under `02_episode_review/**`; the only non-component artifacts are the sanitized evidence JSON and `DEMO.md`.
+- Worker scope stayed under `02_episode_review/**`; the only non-component artifacts are the sanitized evidence JSON and `demo.md`.

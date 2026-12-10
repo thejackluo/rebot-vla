@@ -46,7 +46,7 @@ macOS also has matching **`.command`** files for Finder double-click launching. 
 
 Wait for each step to succeed before the next. Initial setup/download needs internet. The browser opens at **http://127.0.0.1:8765**; keep the terminal open and stop with **Ctrl+C**. The three launchers select `.venv` automatically, work from other directories, and handle paths with spaces.
 
-See **[scripts/README.md](scripts/README.md)** for existing-download reuse, different ports, headless mode, tests, and troubleshooting. The scripts install Python dependencies, not Python itself or OS codecs, and do not modify system/conda packages.
+See **[scripts/readme.md](scripts/readme.md)** for existing-download reuse, different ports, headless mode, tests, and troubleshooting. The scripts install Python dependencies, not Python itself or OS codecs, and do not modify system/conda packages.
 
 ### Optional manual command-line walkthrough
 
@@ -217,7 +217,7 @@ python 01_data_pipeline/run.py inspect --sources local_data/so101-sources.json -
 
 Check **`ready: true`**, ten episodes, and both cameras marked available before proceeding. A sources file can still be written when preparation reports `ready: false`; file existence alone is not success. The existing-copy preparation and inspection paths were rerun successfully on all ten locally downloaded episodes.
 
-This verifies metadata/source access, **not browser video decoding, camera synchronization, or microphone operation**. Do not run the legacy checker with one angular unit across this mixed-unit dataset. See [the public-input handoff](01_data_pipeline/DEMO_INPUT.md) for provenance and limitations.
+This verifies metadata/source access, **not browser video decoding, camera synchronization, or microphone operation**. Do not run the legacy checker with one angular unit across this mixed-unit dataset. See [the public-input handoff](01_data_pipeline/demo-input.md) for provenance and limitations.
 
 ## Browser UI and remaining limits
 
@@ -229,9 +229,9 @@ For manual launching inside an activated environment:
 python 02_episode_review/run.py --sources local_data/so101-sources.json --workspace local_results/review-workspace --demo --port 8765
 ```
 
-The scripts open **http://127.0.0.1:8765** only after HTTP readiness; manual launching requires you to open it yourself. Keep the terminal running; stop with **Ctrl+C**. `--demo` requires the real pipeline, checker, fault runner, harness, a physical source, and both camera files; without it the app runs in partial development mode with explicit 503s. See the [review demo guide](02_episode_review/DEMO.md) for the walkthrough and the controlled-fault/export-reopen panels.
+The scripts open **http://127.0.0.1:8765** only after HTTP readiness; manual launching requires you to open it yourself. Keep the terminal running; stop with **Ctrl+C**. `--demo` requires the real pipeline, checker, fault runner, harness, a physical source, and both camera files; without it the app runs in partial development mode with explicit 503s. See the [review demo guide](02_episode_review/demo.md) for the walkthrough and the controlled-fault/export-reopen panels.
 
-Verified here: fresh Windows setup, actual pinned download, Windows/POSIX-wrapper HTTP startup, and in-app Chromium video playback, test-note persistence, and repeated validation. Native macOS/Linux execution and microphone recording/listening are not yet verified; see [script test evidence](scripts/README.md#verification-on-december-8-2026).
+Verified here: fresh Windows setup, actual pinned download, Windows/POSIX-wrapper HTTP startup, and in-app Chromium video playback, test-note persistence, and repeated validation. Native macOS/Linux execution and microphone recording/listening are not yet verified; see [script test evidence](scripts/readme.md#verification-on-december-8-2026).
 
 ## Troubleshooting
 
@@ -246,15 +246,15 @@ Verified here: fresh Windows setup, actual pinned download, Windows/POSIX-wrappe
 
 ## Components, limits, and further reading
 
-1. [`01_data_pipeline/`](01_data_pipeline/HANDOFF.md) — adapters, shared records, local persistence, and annotation/evidence exports.
-2. [`02_episode_review/`](02_episode_review/HANDOFF.md) — local browser workbench, composed with the real pipeline/checker/mock harness.
-3. [`03_validation_harness/`](03_validation_harness/HANDOFF.md) — pure validator plus legacy report tooling. Physical checks are explicitly skipped in the pure validator; legacy heuristics are not calibrated robot diagnoses.
-4. [`04_vla_harness/`](04_vla_harness/HANDOFF.md) — deterministic mock plans and fixture-action validation, not model inference.
+1. [`01_data_pipeline/`](01_data_pipeline/handoff.md) — adapters, shared records, local persistence, and annotation/evidence exports.
+2. [`02_episode_review/`](02_episode_review/handoff.md) — local browser workbench, composed with the real pipeline/checker/mock harness.
+3. [`03_validation_harness/`](03_validation_harness/handoff.md) — pure validator plus legacy report tooling. Physical checks are explicitly skipped in the pure validator; legacy heuristics are not calibrated robot diagnoses.
+4. [`04_vla_harness/`](04_vla_harness/handoff.md) — deterministic mock plans and fixture-action validation, not model inference.
 
 An accepted [simulation export](docs/data/simulation-interface-contract.md) does not mean a simulator has been run. Team collector compatibility still needs a representative real export. A clean recording, approved text label, or mock plan does not establish task success, expert action supervision, model compatibility, or hardware safety.
 
-- [Documentation index](docs/README.md) and [architecture](docs/architecture.md).
-- [Milestone requirements](docs/milestones/README.md) and the [demo acceptance checklist](docs/planning/demo-and-evidence.md). Planning documents describe targets; they are not proof that a command exists.
+- [Documentation index](docs/readme.md) and [architecture](docs/architecture.md).
+- [Milestone requirements](docs/milestones/readme.md) and the [demo acceptance checklist](docs/planning/demo-and-evidence.md). Planning documents describe targets; they are not proof that a command exists.
 - [Frozen service contract](docs/data/parallel-contract.md), [data contract](docs/data/data-contract.md), and [task-plan semantics](docs/data/task-interface-contract.md).
 - [Public dataset profile](docs/data/dataset-profile.md), [LeRobot handoff](docs/data/lerobot-interface-contract.md), and [team integration](docs/data/repository-integration.md).
 - [Progress tracker](docs/planning/progress.md), [roadmap](docs/planning/roadmap.md), [team handoffs](docs/planning/team-handoffs.md), and [design decisions](docs/planning/design-decisions.md).

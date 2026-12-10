@@ -23,7 +23,7 @@ Implement `vla_harness.service.run_harness(request, bundle=None, annotations=Non
   run.py
   run_tests.py
   tests/test_*.py
-  HANDOFF.md
+  handoff.md
 ```
 
 No model SDK, Torch/Transformers, ROS/CAN, simulator, or hidden execution fallback.
@@ -65,7 +65,7 @@ Run `python 04_vla_harness/run_tests.py`.
 
 Assert shared approved binding produces stable s1–s6/needs_grounding/null action/false execution; bad/stale/unreviewed/non-instruction/mismatched references rejected; standalone planning has no approval claim; ambiguous/unsupported tasks blocked; malformed dependency graphs/skills fail; explicit valid/invalid fixture actions handled without correction; input unchanged; finite deterministic output; CLI preserves errors/provenance and refuses overwrite.
 
-No downloads or robot imports/connections in tests. Deliver `04_vla_harness/HANDOFF.md`: exact signatures, supported/rejected templates, tests/skips, CLI examples, and limitations. Do not expand into training, IK, or hardware.
+No downloads or robot imports/connections in tests. Deliver `04_vla_harness/handoff.md`: exact signatures, supported/rejected templates, tests/skips, CLI examples, and limitations. Do not expand into training, IK, or hardware.
 
 ## Mandatory visual-demo connection
 

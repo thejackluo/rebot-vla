@@ -114,7 +114,7 @@ Save/approve annotation → export → reopen returned the exact archived
 revision and available source/manifest assets; media resolved as video/mp4.
 ```
 
-See `01_data_pipeline/DEMO_INPUT.md` for exact commands and limitations.
+See `01_data_pipeline/demo-input.md` for exact commands and limitations.
 
 ## Adapter bugs found and fixed during hardening
 
@@ -168,7 +168,7 @@ Regression tests cover all three.
 
 - The pinned public dataset was verified through the adapter and pipeline on
   this machine, but browser AV1 playback, seeking, and microphone capture remain
-  the Milestone 2/visual-demo checks; see `DEMO_INPUT.md`.
+  the Milestone 2/visual-demo checks; see `demo-input.md`.
 - The `--download` path hit an environment-level `huggingface_hub`/`httpx2`
   incompatibility here; the pinned files were fetched directly from the same
   immutable revision. The adapter result is real, the downloader path is not

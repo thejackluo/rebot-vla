@@ -29,8 +29,8 @@ FastAPI + Uvicorn local application; vanilla HTML/CSS/JavaScript. No React/npm b
     test_composition.py
     browser-checklist.md
   integration_tests/test_demo_pipeline.py
-  DEMO.md
-  HANDOFF.md
+  demo.md
+  handoff.md
 ```
 
 Implement `episode_review.app.create_app(pipeline, validator=None, harness=None, fault_runner=None)` and every frozen route/error shape. Test doubles belong only under tests; production never silently substitutes them.
@@ -82,7 +82,7 @@ Browser checklist: exact episode bounds, camera switching, mixed-unit traces, te
 
 Use browser automation if available. API mocks do not establish target-machine decoding/microphone success; mark unrun browser/device checks pending. Do not commit personal audio or third-party footage.
 
-Deliver `02_episode_review/HANDOFF.md`: actual tests/skips, dependency versions, startup/config example, browser/device results, and limits.
+Deliver `02_episode_review/handoff.md`: actual tests/skips, dependency versions, startup/config example, browser/device results, and limits.
 
 ## Mandatory final composition: a visible end-to-end demo
 
@@ -115,7 +115,7 @@ In a single local application:
 6. Select the approved task instruction; show the returned mock subgoal plan and explicit no-execution blocker.
 7. Preview/export, reopen the saved manifest/annotations/evidence in the UI, and download shareable annotation/report JSON.
 
-Write `02_episode_review/DEMO.md` with exact preparation/launch commands, this walkthrough, expected screens, troubleshooting, real acceptance results, and a short backup recording/screenshot location. Prefetched media enables offline presentation.
+Write `02_episode_review/demo.md` with exact preparation/launch commands, this walkthrough, expected screens, troubleshooting, real acceptance results, and a short backup recording/screenshot location. Prefetched media enables offline presentation.
 
 Future launch command after Milestone 1 preparation:
 

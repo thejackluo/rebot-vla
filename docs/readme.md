@@ -4,9 +4,9 @@ These documents define the implementation and handoff; they do not claim the pro
 
 ## Start here
 
-1. [Four parallel milestones](milestones/README.md): authoritative worker assignments and the composed-demo stage.
+1. [Four parallel milestones](milestones/readme.md): authoritative worker assignments and the composed-demo stage.
 2. [Frozen parallel boundary](data/parallel-contract.md) and [fixture](data/parallel-v1.fixture.json): exact signatures/JSON shared by all workers.
-3. [Review demo guide](../02_episode_review/DEMO.md): composed launch, walkthrough, and real acceptance results.
+3. [Review demo guide](../02_episode_review/demo.md): composed launch, walkthrough, and real acceptance results.
 4. [Progress](planning/progress.md): actual completion/evidence.
 
 Give each implementation agent its one milestone and required shared reading, not the entire historical design archive. The [architecture](architecture.md), conceptual contracts, and [story catalog](planning/roadmap.md) remain background.
@@ -15,7 +15,7 @@ Give each implementation agent its one milestone and required shared reading, no
 
 ```text
 docs/
-  README.md
+  readme.md
   architecture.md
   data/
     parallel-contract.md
@@ -27,7 +27,7 @@ docs/
     dataset-profile.md
     repository-integration.md
   components/
-    README.md
+    readme.md
     episode-reviewer.md
     validation-harness.md
     audio-labeling.md
@@ -35,7 +35,7 @@ docs/
     training-export.md
     vla-harness.md
   milestones/
-    README.md
+    readme.md
     milestone-1-data-pipeline.md
     milestone-2-episode-review.md
     milestone-3-validation-harness.md
@@ -76,7 +76,7 @@ The following are detailed feature designs, not additional standalone applicatio
 - [Training export and policy-team handoff](components/training-export.md)
 - [VLA harness and future language-to-motion stages](components/vla-harness.md)
 
-See the [ownership index](components/README.md). Component-local SPEC.md files are navigation-only pointers, not separate implementation assignments. First-release exact interfaces live in the parallel boundary; conceptual contracts explain semantics.
+See the [ownership index](components/readme.md). Component-local readme.md files are navigation-only pointers, not separate implementation assignments. First-release exact interfaces live in the parallel boundary; conceptual contracts explain semantics.
 
 ## Planning
 

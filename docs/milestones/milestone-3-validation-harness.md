@@ -24,7 +24,7 @@ Also implement `data_checker.validation.run_fault_suite(bundle, config=None)` fr
   make_fake_dataset.py
   run_tests.py
   tests/test_*.py
-  HANDOFF.md
+  handoff.md
 ```
 
 Keep current CLI flags/convenience output where practical. Bridge the legacy Dataset object to frozen records; do not duplicate native ingestion. Structured reports are authoritative; no prose parsing.
@@ -67,7 +67,7 @@ The visual suite uses baseline plus three independent deep-copied perturbations,
 
 Simulation/collector timing uses each stream's nominal_rate_hz and clock_id rather than camera FPS. Add cases with 100 Hz state, 20 Hz action, and 30 FPS camera, unknown rate, and within-episode simulation-clock reset. No simulator import is required.
 
-Deliver `03_validation_harness/HANDOFF.md`: actual tests/skips, exact import/signature, CLI changes, fixture report, and deferred physical metrics. Native public-data loader integration is not a reason to wait.
+Deliver `03_validation_harness/handoff.md`: actual tests/skips, exact import/signature, CLI changes, fixture report, and deferred physical metrics. Native public-data loader integration is not a reason to wait.
 
 ## Original component requirements and rationale
 
@@ -86,7 +86,7 @@ This tests recordings and checker behavior. It does not determine scene objects,
 - `check_episodes.py`: prototype loading/checking/reporting.
 - `make_fake_dataset.py`: synthetic joint signals with intended defects.
 - `joint_limits_example.yaml`: example settings, not a complete approved robot profile.
-- `README.md`: existing usage and limitations.
+- `readme.md`: existing usage and limitations.
 
 Preserve working behavior while adding isolated tests. A previously reported smoke run is not proof of general public-data compatibility or all checks' correctness.
 

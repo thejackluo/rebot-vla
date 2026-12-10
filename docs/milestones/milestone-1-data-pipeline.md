@@ -27,9 +27,9 @@ This is one of exactly four parallel deliverables, not a sequential phase. The f
       video_only.py
   run.py
   run_tests.py
-  DEMO_INPUT.md
+  demo-input.md
   tests/test_*.py
-  HANDOFF.md
+  handoff.md
 ```
 
 Implement `data_pipeline.service.PipelineService` with all nine frozen methods/signatures, including reopen_export. Internal helpers may vary; public names/shapes may not. Use plain dictionaries, existing Parquet dependencies, and standard-library storage. No database server, web framework, Torch, or training package.
@@ -74,7 +74,7 @@ The complete four-milestone result must use actual public footage, not only shar
 
 Prepare all ten episode metadata entries and their required data/video shards locally; record revision/hashes and verify both camera assets exist. No network should be needed at presentation time after preparation.
 
-Write `01_data_pipeline/DEMO_INPUT.md` with exact preparation command, source-config example, pinned revision, actual inspection result, media limitations, and the Milestone 2 launch command. Paths/data stay local.
+Write `01_data_pipeline/demo-input.md` with exact preparation command, source-config example, pinned revision, actual inspection result, media limitations, and the Milestone 2 launch command. Paths/data stay local.
 
 If native AV1 cannot play on the presentation machine, provide or coordinate a documented derived playback asset/time mapping, retaining original hashes. Never replace it with random/synthetic footage or silently change timing.
 
@@ -96,7 +96,7 @@ Run `python 01_data_pipeline/run_tests.py`. Generate tiny permitted fixtures und
 10. Explicit fixture registration loads the shared bundle's shape unchanged.
 11. Direct/native simulation inputs preserve distinct populations, engine/seed/model/outcome evidence and heterogeneous rates; fixture-only exports cannot be mislabeled physics runs.
 
-Deliver `01_data_pipeline/HANDOFF.md`: files, exact imports/signatures, tests/skips, source commands/results, and limits. Offline tests establish independent implementation. Final milestone completion additionally requires the actual public-data handoff above. Blocked access/media/permission is a limitation, not a synthetic pass.
+Deliver `01_data_pipeline/handoff.md`: files, exact imports/signatures, tests/skips, source commands/results, and limits. Offline tests establish independent implementation. Final milestone completion additionally requires the actual public-data handoff above. Blocked access/media/permission is a limitation, not a synthetic pass.
 
 ## Original component requirements and rationale
 

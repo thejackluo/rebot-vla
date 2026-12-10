@@ -2,7 +2,7 @@
 
 Status: specified. No model-specific converter, training run, or fine-tuned checkpoint exists.
 
-Implementation owner: [`01_data_pipeline/SPEC.md`](../../01_data_pipeline/SPEC.md), together with source ingestion and workspace storage.
+Implementation owner: [`01_data_pipeline/readme.md`](../../01_data_pipeline/readme.md), together with source ingestion and workspace storage.
 
 ## Goal
 

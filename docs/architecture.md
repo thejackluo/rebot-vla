@@ -68,10 +68,10 @@ The first delivery may define/test a task-plan record with fixtures but does not
 
 Four component folders now carry local specifications:
 
-- [`01_data_pipeline/`](../01_data_pipeline/SPEC.md): source adapters, shared record/workspace storage, and export.
-- [`02_episode_review/`](../02_episode_review/SPEC.md): one workbench for video/traces, manual text/audio labels, and task-error review.
-- [`03_validation_harness/`](../03_validation_harness/SPEC.md): existing prototype plus proposed isolated validation harness.
-- [`04_vla_harness/`](../04_vla_harness/SPEC.md): offline/mock interfaces and future grounded task decomposition.
+- [`01_data_pipeline/`](../01_data_pipeline/readme.md): source adapters, shared record/workspace storage, and export.
+- [`02_episode_review/`](../02_episode_review/readme.md): one workbench for video/traces, manual text/audio labels, and task-error review.
+- [`03_validation_harness/`](../03_validation_harness/readme.md): existing prototype plus proposed isolated validation harness.
+- [`04_vla_harness/`](../04_vla_harness/readme.md): offline/mock interfaces and future grounded task decomposition.
 
 Audio/error review are consolidated into the workbench; export is consolidated into the pipeline. No separate recorder, audio app, error-review app, or training stack is needed. The new folders contain specs, not executable modules; keep the supplied arm/collector code unchanged.
 
@@ -81,7 +81,7 @@ Keep dataset adapters, validation, annotation storage, and exports usable indepe
 
 The parallel release assignments now specify one local FastAPI/Uvicorn + vanilla-browser stack rather than leaving each worker to choose a framework. Verify/pin tested versions during implementation; changing this decision requires integrator review. Do not require the robot's software stack to open a recorded episode. See [open design decisions](planning/design-decisions.md).
 
-Implementation authority is now [four parallel milestone files](milestones/README.md) and the [frozen boundary](data/parallel-contract.md). Workers start independently against fixture dictionaries/doubles. Milestone 2 then owns final actual-service/public-data visual composition and its test runner after merge; it is not complete at the independent-test stage. This is not a fifth milestone. The old story roadmap remains supporting rationale.
+Implementation authority is now [four parallel milestone files](milestones/readme.md) and the [frozen boundary](data/parallel-contract.md). Workers start independently against fixture dictionaries/doubles. Milestone 2 then owns final actual-service/public-data visual composition and its test runner after merge; it is not complete at the independent-test stage. This is not a fifth milestone. The old story roadmap remains supporting rationale.
 
 The first-release application stack is fixed for these assignments: Python services and a FastAPI/Uvicorn local composition layer with vanilla browser UI. This is a specification choice, not a claim that dependencies or an application have been installed. Numbered ownership roots contain normal importable package names.
 

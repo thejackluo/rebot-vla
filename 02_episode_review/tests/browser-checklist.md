@@ -2,7 +2,7 @@
 
 Run this against the composed workbench with a local fixture source and real
 pipeline/checker/harness siblings. Record browser/OS versions and results in
-`HANDOFF.md`. Do not use personal audio or third-party footage as test data.
+`handoff.md`. Do not use personal audio or third-party footage as test data.
 
 ## Episode and media
 

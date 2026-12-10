@@ -2,7 +2,7 @@
 
 Status: specified. Existing checker/fixture code has been inspected, not independently executed.
 
-Implementation owner: [`03_validation_harness/SPEC.md`](../../03_validation_harness/SPEC.md). Keep the existing prototype and new isolated-test harness in one component.
+Implementation owner: [`03_validation_harness/readme.md`](../../03_validation_harness/readme.md). Keep the existing prototype and new isolated-test harness in one component.
 
 ## Purpose
 
@@ -27,7 +27,7 @@ Separate fixture tests from public-data integration runs in reports. Compare aga
 
 - [`check_episodes.py`](../../03_validation_harness/check_episodes.py): loader, heuristics, CSV/Markdown reports, and optional plots.
 - [`make_fake_dataset.py`](../../03_validation_harness/make_fake_dataset.py): generated joint signals with seeded perturbations.
-- [`README.md`](../../03_validation_harness/README.md): original usage and claims, pending verification.
+- [`readme.md`](../../03_validation_harness/readme.md): original usage and claims, pending verification.
 
 Do not assume the generator's intended clean controls pass. Its videos, when generated, contain random imagery. Its fake robot bounds are fixture settings, not approved ReBot limits.
 

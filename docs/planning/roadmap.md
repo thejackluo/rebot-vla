@@ -2,7 +2,7 @@
 
 ## Current implementation authority: exactly four parallel milestones
 
-The implementation assignments have been consolidated into [four milestone files](../milestones/README.md). Use those files plus the [frozen boundary](../data/parallel-contract.md)/[fixture](../data/parallel-v1.fixture.json) for four independent workers. The four branches were implemented and integrated into `main`; [progress](progress.md) records the actual evidence.
+The implementation assignments have been consolidated into [four milestone files](../milestones/readme.md). Use those files plus the [frozen boundary](../data/parallel-contract.md)/[fixture](../data/parallel-v1.fixture.json) for four independent workers. The four branches were implemented and integrated into `main`; [progress](progress.md) records the actual evidence.
 
 The R00–R17 catalog below retains code-review rationale, test cases, and future scope. It is **not eighteen separate assignments** or a requirement to implement serially before starting another worker. Runtime integration prerequisites still matter, but test doubles/fixtures remove development blocking. The four milestone specs supersede broader/deferred story scope.
 
