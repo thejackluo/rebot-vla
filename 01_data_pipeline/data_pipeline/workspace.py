@@ -54,11 +54,13 @@ class WorkspaceStore:
         path = self._record_path(episode_key)
         if not path.is_file():
             return []
-        text = path.read_text(encoding="utf-8")
-        if not text:
+        data = path.read_bytes()
+        if not data:
             return []
-        lines = text.split("\n")
-        if lines and lines[-1] == "":
+        # Decode individual lines so an interrupted multibyte character in the
+        # final append cannot hide the earlier, complete record history.
+        lines = data.split(b"\n")
+        if lines and lines[-1] == b"":
             lines.pop()
         last_index = len(lines) - 1
         records: list[dict] = []
@@ -66,8 +68,8 @@ class WorkspaceStore:
             if not line.strip():
                 continue
             try:
-                record = json.loads(line)
-            except json.JSONDecodeError:
+                record = json.loads(line.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
                 if index == last_index:
                     # Interrupted append: the previous revision stays the truth.
                     break
@@ -137,15 +139,30 @@ class WorkspaceStore:
         }
 
     def _repair_partial_tail(self, path: Path) -> None:
+        """Keep complete final records and discard only an undecodable JSON tail.
+
+        A missing newline alone does not mean the record is incomplete. Readers
+        already accept a complete final object, so repair must retain it before
+        the next revision is appended. Earlier corruption is rejected by the
+        history read in save(), not repaired here.
+        """
         if not path.is_file():
             return
         data = path.read_bytes()
         if not data or data.endswith(b"\n"):
             return
         cut = data.rfind(b"\n")
-        trimmed = data[: cut + 1] if cut >= 0 else b""
+        try:
+            json.loads(data[cut + 1:].decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            repaired = data[: cut + 1] if cut >= 0 else b""
+        else:
+            repaired = data + b"\n"
         temporary = path.with_name(path.name + ".repair")
-        temporary.write_bytes(trimmed)
+        with temporary.open("wb") as handle:
+            handle.write(repaired)
+            handle.flush()
+            os.fsync(handle.fileno())
         os.replace(temporary, path)
 
     def save(

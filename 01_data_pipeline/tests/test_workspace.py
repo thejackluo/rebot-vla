@@ -65,6 +65,52 @@ class WorkspaceStoreTests(unittest.TestCase):
             )
         assert_domain_error(self, "invalid_record", self.store.read_latest, self.episode)
 
+    def test_complete_final_record_without_newline_survives_next_save(self):
+        for existing_count in (1, 2):
+            with self.subTest(existing_count=existing_count):
+                episode = f"ep-no-newline-{existing_count}"
+                for revision in range(existing_count):
+                    self.store.save("annotation", "ann-1", episode, {"text": "reviewed 瓶"}, revision)
+                path = self.root / "records" / f"{episode}.jsonl"
+                path.write_bytes(path.read_bytes().removesuffix(b"\n"))
+
+                self.assertEqual(len(self.store.read_history(episode)), existing_count)
+                self.store.save("annotation", "ann-1", episode, {"text": "next"}, existing_count)
+
+                history = self.store.read_history(episode)
+                self.assertEqual(
+                    [record["revision"] for record in history],
+                    list(range(1, existing_count + 2)),
+                )
+                self.assertEqual(history[existing_count - 1]["payload"]["text"], "reviewed 瓶")
+
+    def test_interrupted_multibyte_tail_preserves_readable_history_and_repairs(self):
+        self.store.save("annotation", "ann-1", self.episode, {"text": "durable"}, 0)
+        path = self.root / "records" / f"{self.episode}.jsonl"
+        with path.open("ab") as handle:
+            handle.write(b'{"payload": {"text": "' + "瓶".encode("utf-8")[:2])
+
+        self.assertEqual(self.store.read_latest(self.episode)[0]["payload"]["text"], "durable")
+        self.store.save("annotation", "ann-1", self.episode, {"text": "next"}, 1)
+        self.assertEqual(
+            [record["revision"] for record in self.store.read_history(self.episode)], [1, 2]
+        )
+        self.assertTrue(path.read_text(encoding="utf-8").endswith("\n"))
+
+    def test_invalid_utf8_before_final_line_is_a_domain_error_not_silently_repaired(self):
+        self.store.save("annotation", "ann-1", self.episode, {"text": "durable"}, 0)
+        path = self.root / "records" / f"{self.episode}.jsonl"
+        original = path.read_bytes()
+        corrupt = original + b'{"text": "\xff"}\n' + original
+        path.write_bytes(corrupt)
+
+        assert_domain_error(self, "invalid_record", self.store.read_history, self.episode)
+        assert_domain_error(
+            self, "invalid_record", self.store.save,
+            "annotation", "ann-1", self.episode, {"text": "next"}, 1,
+        )
+        self.assertEqual(path.read_bytes(), corrupt)
+
     def test_records_are_scoped_per_episode(self):
         self.store.save("annotation", "ann-1", self.episode, {"text": "a"}, 0)
         self.assertEqual(self.store.read_latest("ep-other"), [])
