@@ -130,6 +130,23 @@ class LauncherTests(unittest.TestCase):
             with self.assertRaisesRegex(manage.LauncherError, "Missing pyarrow"):
                 manage.prepare_dataset(self.root, self.data, self.sources, False)
 
+    def test_non_object_json_report_is_actionable_and_preserves_config(self):
+        self.sources.parent.mkdir(parents=True)
+        self.sources.write_text("previous valid config")
+        for malformed in (None, [], "ready", True, 1):
+            with self.subTest(report=malformed):
+                def fake(command, **kwargs):
+                    result = self.result(command, True)
+                    result.stdout = json.dumps(malformed)
+                    return result
+
+                with patch.object(manage.subprocess, "run", side_effect=fake) as run:
+                    with self.assertRaisesRegex(manage.LauncherError, "JSON object"):
+                        manage.prepare_dataset(self.root, self.data, self.sources, False)
+                self.assertEqual(run.call_count, 1)
+                self.assertEqual(self.sources.read_text(), "previous valid config")
+                self.assertEqual(list(self.sources.parent.glob("*.pending.json")), [])
+
     def test_no_config_file_after_success_is_rejected(self):
         result = subprocess.CompletedProcess([], 0, '{"ready":true,"ok":true}', "")
         with patch.object(manage.subprocess, "run", return_value=result):

@@ -114,6 +114,12 @@ def prepare_dataset(root: Path, data_root: Path, sources: Path, local_only: bool
                 "Dataset preparation did not return JSON. "
                 f"{result.stderr.strip() or result.stdout.strip()}\nRerun setup to check dependencies."
             )
+        if not isinstance(report, dict):
+            raise LauncherError(
+                "Dataset preparation must return a JSON object with readiness checks. "
+                "Rerun setup and check the pipeline command's output. "
+                "No replacement sources configuration was published."
+            )
         return result, report
 
     try:
