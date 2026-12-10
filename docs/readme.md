@@ -9,6 +9,8 @@ that remains.
 - [Architecture](architecture.md): component responsibilities and data flow.
 - [Code walkthrough](code-walkthrough.md): follow startup, label saves, validation,
   mock plans, and exports through the actual functions.
+- [Development guide](development.md): package-level references, test-file map,
+  launchers, and a workflow for reproducing small bugs.
 - [Data pipeline](../01_data_pipeline/readme.md): adapters, storage, and exports.
 - [Episode review](../02_episode_review/readme.md): the local API and browser code.
 - [Recording validation](../03_validation_harness/readme.md): integrity checks,
@@ -53,6 +55,8 @@ reviewer, audio labels, error review, and export decisions.
 [Design decisions](planning/design-decisions.md),
 [team handoffs](planning/team-handoffs.md), and the
 [roadmap](planning/roadmap.md) cover unresolved interfaces and future work.
+For model work specifically, read the [VLA roadmap](planning/vla-roadmap.md):
+offline baseline first, then evaluation, simulation, and any justified tuning.
 
 Component `handoff.md` files retain earlier test reports. They describe the
 checkout and environment at the time of those runs, so some pending items were

@@ -29,6 +29,8 @@ DESCRIPTOR_NAMES = ("video.json", "descriptor.json")
 
 
 class VideoOnlyAdapter:
+    """Support annotation from a video descriptor without synthetic robot streams."""
+
     kind = "video_only"
 
     def __init__(self, registration):

@@ -122,5 +122,6 @@ on a fresh checkout.
 
 - [Shared episode and report interfaces](../docs/data/parallel-contract.md)
 - [Code walkthrough](../docs/code-walkthrough.md)
+- [Validation package internals](data_checker/readme.md)
 - [Milestone goals and checks](../docs/milestones/milestone-3-validation-harness.md)
 - [Earlier test notes](handoff.md)

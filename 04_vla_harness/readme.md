@@ -100,5 +100,6 @@ controller execution are future work, not hidden fallback paths.
 - [Shared service and JSON interfaces](../docs/data/parallel-contract.md)
 - [Task-plan semantics](../docs/data/task-interface-contract.md)
 - [Code walkthrough](../docs/code-walkthrough.md)
+- [Package internals](vla_harness/readme.md) and [VLA roadmap](../docs/planning/vla-roadmap.md)
 - [Milestone goals and checks](../docs/milestones/milestone-4-vla-harness.md)
 - [Earlier test notes](handoff.md)

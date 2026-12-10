@@ -19,6 +19,8 @@ from .common import (
 
 
 class FixtureAdapter:
+    """Return a deep-copied, explicitly registered synthetic bundle for tests."""
+
     kind = "fixture"
 
     def __init__(self, registration):

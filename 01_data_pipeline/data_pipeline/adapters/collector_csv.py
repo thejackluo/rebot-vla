@@ -86,6 +86,12 @@ def _parse_number(token, *, stream, sample_id, field, quality):
 
 
 class CollectorCsvAdapter:
+    """Expose available collector streams without inventing missing robot data.
+
+    Streams retain their own sample order, rates, and original clock tokens.
+    Receiver elapsed time supplies review timing, not verified sensor alignment.
+    """
+
     kind = "collector_csv"
 
     def __init__(self, registration):

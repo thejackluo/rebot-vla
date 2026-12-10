@@ -36,6 +36,12 @@ NON_FEATURE_COLUMNS = {"timestamp", "frame_index", "episode_index", "index", "ta
 
 
 class LeRobotV3Adapter:
+    """Read native episode metadata, selected Parquet rows, and camera segments.
+
+    Episode identity is independent of shard identity: several episodes can
+    share a data/video file while retaining different row and time ranges.
+    """
+
     kind = "lerobot"
 
     def _relative(self, path: Path) -> str:

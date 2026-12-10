@@ -115,5 +115,6 @@ They use temporary fixtures and do not require a robot or the public download.
 
 - [Shared service and JSON interfaces](../docs/data/parallel-contract.md)
 - [Code walkthrough](../docs/code-walkthrough.md)
+- [Package internals](data_pipeline/readme.md) and [adapter guide](data_pipeline/adapters/readme.md)
 - [Milestone goals and checks](../docs/milestones/milestone-1-data-pipeline.md)
 - [Earlier test notes](handoff.md)

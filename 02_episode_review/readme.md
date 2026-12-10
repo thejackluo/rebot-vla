@@ -114,5 +114,6 @@ trips. Browser decoding and microphone behavior still need device checks; see
 the [browser checklist](tests/browser-checklist.md).
 
 - [Code walkthrough](../docs/code-walkthrough.md)
+- [HTTP and frontend internals](episode_review/readme.md)
 - [Milestone goals and acceptance checks](../docs/milestones/milestone-2-episode-review.md)
 - [Earlier test notes](handoff.md)

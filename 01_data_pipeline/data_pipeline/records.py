@@ -75,6 +75,7 @@ def domain_error(code: str, message: str, details: dict | None = None):
 
 
 def is_urlsafe_id(value) -> bool:
+    """Check bounded opaque IDs; reject empty IDs and path-like dot segments."""
     return (
         isinstance(value, str)
         and 0 < len(value) <= _MAX_ID_LENGTH
@@ -84,6 +85,7 @@ def is_urlsafe_id(value) -> bool:
 
 
 def require_urlsafe_id(value, field: str, code: str = "invalid_record") -> str:
+    """Return a valid ID or raise a field-specific structured domain error."""
     if not is_urlsafe_id(value):
         domain_error(code, f"{field} must be a URL-safe identifier", {field: value})
     return value
@@ -98,10 +100,12 @@ def stable_id(prefix: str, *parts: object) -> str:
 
 
 def episode_key_for(source_id: str, revision: str, identity: object) -> str:
+    """Bind episode identity to both source identity and immutable revision."""
     return stable_id("ep", source_id, revision, identity)
 
 
 def media_id_for(source_id: str, revision: str, identity: object) -> str:
+    """Create a source-bound media ID without revealing its filesystem path."""
     return stable_id("media", source_id, revision, identity)
 
 
@@ -158,6 +162,7 @@ def normalize_media_type(content_type: str) -> tuple[str, str]:
 
 
 def validate_quality_events(events):
+    """Require diagnostic events to name the source stream, sample, and raw token."""
     if not isinstance(events, list):
         domain_error("invalid_record", "quality_events must be a list", {"field": "quality_events"})
     for index, event in enumerate(events):
@@ -184,6 +189,7 @@ def validate_quality_events(events):
 
 
 def validate_interval(interval, duration_s, *, field: str = "interval"):
+    """Normalize an optional interval and enforce ordered, episode-bounded time."""
     if interval is None:
         return None
     if not isinstance(interval, dict):
@@ -408,6 +414,7 @@ def validate_error_event_payload(payload, *, duration_s):
 
 
 def validate_report_payload(payload, label: str):
+    """Copy a finite-JSON evidence object; service-specific checks live in the API."""
     if not isinstance(payload, dict):
         domain_error("invalid_record", f"{label} payload must be an object")
     data = copy.deepcopy(payload)
@@ -416,6 +423,7 @@ def validate_report_payload(payload, label: str):
 
 
 def make_record(kind, record_id, revision, episode_key, payload):
+    """Wrap a payload in the shared saved-record envelope without persisting it."""
     return {
         "schema_version": SCHEMA_VERSION,
         "kind": kind,
@@ -427,6 +435,7 @@ def make_record(kind, record_id, revision, episode_key, payload):
 
 
 def validate_record_envelope(record):
+    """Check stored-record identity/version fields without interpreting its payload."""
     if not isinstance(record, dict):
         domain_error("invalid_record", "workspace record must be an object")
     for key in ("schema_version", "kind", "record_id", "revision", "episode_key", "payload"):

@@ -183,6 +183,12 @@ def _validate_manifest(manifest):
 
 
 class SimulationExportAdapter:
+    """Read explicitly indexed simulation bundles and root-relative media maps.
+
+    Manifest provenance controls the physical/simulation/fixture distinction.
+    This adapter consumes exports; it does not run a simulator.
+    """
+
     kind = "simulation_export"
 
     def __init__(self, registration):

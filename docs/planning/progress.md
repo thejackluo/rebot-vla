@@ -86,15 +86,30 @@ milestone goals separate from historical test reports. It does not by itself
 verify playback, microphone behavior, or new model/hardware capabilities.
 
 December 9 verification used the local Windows `.venv` and all five
-`run_tests.py` commands: pipeline 63 passed, review 47 passed, validation
-53 passed plus one expected skip, mock harness 100 passed, and launchers 29
-passed. Total: **292 passed, one skipped, no failures**. The public-data
+`run_tests.py` commands after the follow-up fixes: pipeline 66 passed, review
+47 passed, validation 53 passed plus one expected skip, mock harness 100 passed,
+and launchers 30 passed. Total: **296 passed, one skipped, no failures**. The public-data
 integration suite and browser/device checks were not rerun in this pass.
 
 Documentation checks covered lowercase filenames, local link targets,
-case-sensitive path spelling, heading links, and whitespace across 44 Markdown
+case-sensitive path spelling, heading links, and whitespace across 51 Markdown
 files. Optional links into ignored arm/collector reference checkouts were
 excluded from portable-link validation.
+
+The follow-up adds package-level code references and a
+[development/test guide](../development.md). Its bounded bug review reproduced
+and fixed:
+
+- Loss of a complete final JSON record without a newline on the next save.
+- Unreadable earlier history when an interrupted append ended inside a UTF-8
+  character; invalid UTF-8 before the final line now remains an explicit error.
+- A launcher traceback for valid JSON that was not a preparation-report object.
+  The old configuration stays intact and pending registration files are cleaned up.
+
+Regression tests failed before the fixes and pass with them. This is not a
+complete audit or a guarantee that no other bugs remain.
+The [VLA roadmap](vla-roadmap.md) documents the proposed model baseline,
+evaluation, simulation, and later tuning decisions; no model was installed or run.
 
 When recording a new result, include the command, checkout/input revision,
 environment, passes/failures/skips, and evidence location. Do not infer work

@@ -26,11 +26,13 @@ class LauncherError(Exception):
 
 
 def environment_python(root: Path, windows: bool | None = None) -> Path:
+    """Locate the checkout's interpreter without requiring shell activation."""
     windows = os.name == "nt" if windows is None else windows
     return root / ".venv" / ("Scripts/python.exe" if windows else "bin/python")
 
 
 def run_command(command: list[str], root: Path) -> None:
+    """Run a visible setup command and translate a failed exit into a launcher error."""
     print("> " + subprocess.list2cmdline(command), flush=True)
     result = subprocess.run(command, cwd=root)
     if result.returncode:
@@ -38,6 +40,7 @@ def run_command(command: list[str], root: Path) -> None:
 
 
 def require_environment(root: Path) -> Path:
+    """Require the local interpreter; never silently install into system Python."""
     python = environment_python(root)
     if not python.is_file():
         raise LauncherError("Environment missing. Run scripts/setup.cmd or sh scripts/setup.sh first.")
@@ -45,6 +48,7 @@ def require_environment(root: Path) -> Path:
 
 
 def setup(root: Path) -> None:
+    """Create/check the isolated environment without deleting an existing directory."""
     if sys.version_info[:2] != (3, 13):
         raise LauncherError("Python 3.13 is required. Install it from https://www.python.org/downloads/.")
     target = root / ".venv"
@@ -86,11 +90,19 @@ def setup(root: Path) -> None:
 
 
 def local_path(root: Path, value: str) -> Path:
+    """Resolve launcher-relative options from the checkout, not the caller's directory."""
     path = Path(value).expanduser()
     return (root / path).resolve() if not path.is_absolute() else path.resolve()
 
 
 def prepare_dataset(root: Path, data_root: Path, sources: Path, local_only: bool) -> None:
+    """Verify local data first and publish a registration only after successful checks.
+
+    The pipeline writes a temporary sources file. Any invalid report or failed
+    attempt leaves an earlier working configuration intact and removes the
+    pending file. Failed local verification may trigger a download only when
+    local_only is False; local-only verification never downloads.
+    """
     python = require_environment(root)
     cli = root / "01_data_pipeline" / "run.py"
     if not cli.is_file():
@@ -154,6 +166,7 @@ def prepare_dataset(root: Path, data_root: Path, sources: Path, local_only: bool
 
 
 def assert_port_available(port: int) -> None:
+    """Refuse a busy loopback port without stopping any existing process."""
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
             sock.bind(("127.0.0.1", port))
@@ -165,6 +178,7 @@ def assert_port_available(port: int) -> None:
 
 
 def preflight_browser(root: Path, sources: Path, workspace: Path) -> int:
+    """Check actual sibling services and registered episode/media paths before launch."""
     launcher_path = root / "02_episode_review" / "run.py"
     if not launcher_path.is_file():
         raise LauncherError("Browser component missing: 02_episode_review/run.py is required.")
@@ -201,6 +215,7 @@ def preflight_browser(root: Path, sources: Path, workspace: Path) -> int:
 
 
 def wait_for_server(process, url: str, timeout: float = 45.0) -> None:
+    """Wait for a nonempty episode response while detecting early child-process exit."""
     opener = build_opener(ProxyHandler({}))  # Never send loopback probes to an HTTP proxy.
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
@@ -219,6 +234,7 @@ def wait_for_server(process, url: str, timeout: float = 45.0) -> None:
 
 
 def stop_server(process) -> None:
+    """Stop only the child process this launcher owns, escalating after its timeout."""
     if process.poll() is None:
         process.terminate()
         try:
@@ -230,6 +246,7 @@ def stop_server(process) -> None:
 
 def run_browser(root: Path, sources: Path, workspace: Path, port: int,
                 no_browser: bool, smoke_test: bool) -> None:
+    """Start the real app, optionally open a browser, and always clean up the child."""
     python = require_environment(root)
     assert_port_available(port)
     count = preflight_browser(root, sources, workspace)

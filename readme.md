@@ -91,7 +91,7 @@ python scripts/run_tests.py
 ```
 
 The documentation verification run on December 9 used the local Windows `.venv`:
-**63 pipeline, 47 review, 53 validation, 100 harness, and 29 launcher tests passed**,
+**66 pipeline, 47 review, 53 validation, 100 harness, and 30 launcher tests passed**,
 with **1 additional validation test skipped**. That skip checks for a previously
 generated `local_results/fake_smoke/validation.json`; its absence on a fresh
 clone is expected. The walkthrough above deliberately uses a different output directory.
@@ -262,6 +262,9 @@ New to the code? Read [how the application fits together](docs/architecture.md),
 then follow [the code walkthrough](docs/code-walkthrough.md) from startup through
 label saves, checks, mock plans, and export reopening. Each component readme
 includes a code map and its test command.
+The [development guide](docs/development.md) links the detailed package internals
+and test files. The [VLA roadmap](docs/planning/vla-roadmap.md) explains how the
+mock harness could grow into a reproducible model experiment.
 
 An accepted [simulation export](docs/data/simulation-interface-contract.md) does not mean a simulator has been run. Team collector compatibility still needs a representative real export. A clean recording, approved text label, or mock plan does not establish task success, expert action supervision, model compatibility, or hardware safety.
 

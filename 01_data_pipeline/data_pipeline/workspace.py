@@ -36,6 +36,8 @@ _EXTENSIONS = {
 
 
 class WorkspaceStore:
+    """Keep append-only record revisions and indexed assets for one writer process."""
+
     def __init__(self, workspace_root: str | Path):
         if not isinstance(workspace_root, (str, Path)):
             domain_error("invalid_record", "workspace_root must be a path")
@@ -89,6 +91,7 @@ class WorkspaceStore:
         return records
 
     def read_latest(self, episode_key: str) -> list[dict]:
+        """Return independent copies of the newest revision per record identity."""
         latest: dict[tuple[str, str], dict] = {}
         for record in self._read_history(episode_key):
             key = (record["kind"], record["record_id"])
@@ -106,11 +109,13 @@ class WorkspaceStore:
         ]
 
     def read_history(self, episode_key: str) -> list[dict]:
+        """Return all readable revisions, excluding only an interrupted final tail."""
         return copy.deepcopy(self._read_history(episode_key))
 
     def read_revision(
         self, episode_key: str, kind: str, record_id: str, revision: int
     ) -> dict:
+        """Find an exact archived revision or raise not_found instead of using latest."""
         for record in self._read_history(episode_key):
             if (
                 record["kind"] == kind
@@ -125,6 +130,7 @@ class WorkspaceStore:
         )
 
     def asset_descriptors(self) -> list[dict]:
+        """List indexed assets, including those whose files are currently missing."""
         descriptors = []
         for media_id in sorted(self._load_index()):
             descriptor = self.asset_descriptor(media_id)
@@ -133,6 +139,7 @@ class WorkspaceStore:
         return descriptors
 
     def latest(self, episode_key: str) -> dict[tuple[str, str], dict]:
+        """Index the latest records by (kind, record_id) for revision checks."""
         return {
             (record["kind"], record["record_id"]): record
             for record in self.read_latest(episode_key)
@@ -173,6 +180,7 @@ class WorkspaceStore:
         payload: dict,
         expected_revision: int,
     ) -> dict:
+        """Append the next revision after checking conflicts and evidence immutability."""
         if kind not in RECORD_KINDS:
             domain_error("invalid_record", "unsupported record kind", {"kind": kind})
         require_urlsafe_id(record_id, "record_id")
@@ -257,6 +265,7 @@ class WorkspaceStore:
     def write_asset(
         self, media_id: str, content: bytes, content_type: str
     ) -> dict:
+        """Publish asset bytes before its index entry; never replace different content."""
         require_urlsafe_id(media_id, "media_id")
         if not isinstance(content, (bytes, bytearray)):
             domain_error("invalid_record", "asset content must be bytes")
@@ -320,6 +329,7 @@ class WorkspaceStore:
             }
 
     def asset_descriptor(self, media_id: str) -> dict | None:
+        """Resolve an indexed asset with availability, or return None for an unknown ID."""
         require_urlsafe_id(media_id, "media_id", code="unsafe_path")
         entry = self._load_index().get(media_id)
         if entry is None:
@@ -335,6 +345,7 @@ class WorkspaceStore:
         }
 
     def asset_availability(self, media_id: str) -> str:
+        """Distinguish an absent file (missing) from an unregistered ID (unknown)."""
         descriptor = self.asset_descriptor(media_id)
         if descriptor is None:
             return "unknown"
