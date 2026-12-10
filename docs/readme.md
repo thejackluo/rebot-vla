@@ -11,6 +11,8 @@ that remains.
   mock plans, and exports through the actual functions.
 - [Development guide](development.md): package-level references, test-file map,
   launchers, and a workflow for reproducing small bugs.
+- [Research-to-check connections](research-to-checks.md): how the supplied semester
+  report's learning points relate to integrity checks and visual evidence.
 - [Data pipeline](../01_data_pipeline/readme.md): adapters, storage, and exports.
 - [Episode review](../02_episode_review/readme.md): the local API and browser code.
 - [Recording validation](../03_validation_harness/readme.md): integrity checks,

@@ -70,6 +70,20 @@ Playback uses episode-relative time. `loadCamera`, `seekEpisode`, and
 keep playback inside its bounds. Metadata-based mapping is not proof that the
 camera and robot clocks are synchronized.
 
+The signal panel explains unverified source semantics instead of repeating
+`unknown` beside every channel. Select one channel or compare all channels;
+solid observation and dashed action curves share an axis only when name, unit,
+and declared clock agree. Numeric axes, a shared playhead, editor-interval
+shading, click-to-seek, and exact nearby-sample readouts support inspection.
+Missing values, index/rate gaps, and backwards time break the line rather than
+being visually repaired.
+
+**One data contract** shows source provenance, stream counts/rates/units, and
+all registered episode summaries, and downloads the normalized bundle JSON.
+**Why these checks?** connects the supplied report's learning points to checks;
+the [research cross-reference](../docs/research-to-checks.md) explains the
+distinction from exact journal citations and calibrated image overlays.
+
 Audio follows a separate lifecycle: start, stop, finalize, listen, and discard.
 The browser releases microphone tracks when capture ends or navigation cancels
 it. A clip is uploaded before an annotation links to its media ID. There is no

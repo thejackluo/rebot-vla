@@ -125,8 +125,10 @@ fixture profiles; `test_cli.py` checks saved evidence and overwrite protection.
 `support.py` builds test input.
 
 Launcher `test_manage.py` mocks installation/download/startup and checks failure
-handling. Its optional `browser_handlers.js` probe exercises frontend handlers
-when Node is already available. Node is not an application prerequisite.
+handling. Its optional `browser_handlers.js` probe exercises frontend handlers;
+`browser_signals.js` checks strict numeric plotting, name/unit/clock grouping,
+gap handling, nearest-sample readouts, and unchanged source semantics.
+These run when Node is already available; Node is not an application prerequisite.
 
 ## Integration and device checks
 
