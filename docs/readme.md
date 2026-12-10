@@ -1,101 +1,69 @@
 # Documentation
 
-These documents define the implementation and handoff; they do not claim the proposed tools already run.
+Start with the [project readme](../readme.md) to install the tools and open the
+workbench. This directory explains the implementation, data formats, and work
+that remains.
 
-## Start here
+## Understand the code
 
-1. [Four parallel milestones](milestones/readme.md): authoritative worker assignments and the composed-demo stage.
-2. [Frozen parallel boundary](data/parallel-contract.md) and [fixture](data/parallel-v1.fixture.json): exact signatures/JSON shared by all workers.
-3. [Review demo guide](../02_episode_review/demo.md): composed launch, walkthrough, and real acceptance results.
-4. [Progress](planning/progress.md): actual completion/evidence.
+- [Architecture](architecture.md): component responsibilities and data flow.
+- [Code walkthrough](code-walkthrough.md): follow startup, label saves, validation,
+  mock plans, and exports through the actual functions.
+- [Data pipeline](../01_data_pipeline/readme.md): adapters, storage, and exports.
+- [Episode review](../02_episode_review/readme.md): the local API and browser code.
+- [Recording validation](../03_validation_harness/readme.md): integrity checks,
+  controlled faults, and the original reporting tools.
+- [Mock task harness](../04_vla_harness/readme.md): instruction binding and
+  deterministic plans.
+- [Launch scripts](../scripts/readme.md): setup, dataset preparation, and startup.
 
-Give each implementation agent its one milestone and required shared reading, not the entire historical design archive. The [architecture](architecture.md), conceptual contracts, and [story catalog](planning/roadmap.md) remain background.
+## Run and check the workflow
 
-## Layout
+- [Review demo](../02_episode_review/demo.md)
+- [Public dataset preparation](../01_data_pipeline/demo-input.md)
+- [Browser and microphone checklist](../02_episode_review/tests/browser-checklist.md)
+- [Milestones](milestones/readme.md): goals, working features, and acceptance checks.
+- [Current progress](planning/progress.md): recorded results and open checks.
+- [Demo evidence checklist](planning/demo-and-evidence.md)
 
-```text
-docs/
-  readme.md
-  architecture.md
-  data/
-    parallel-contract.md
-    parallel-v1.fixture.json
-    simulation-interface-contract.md
-    data-contract.md
-    task-interface-contract.md
-    lerobot-interface-contract.md
-    dataset-profile.md
-    repository-integration.md
-  components/
-    readme.md
-    episode-reviewer.md
-    validation-harness.md
-    audio-labeling.md
-    error-analysis.md
-    training-export.md
-    vla-harness.md
-  milestones/
-    readme.md
-    milestone-1-data-pipeline.md
-    milestone-2-episode-review.md
-    milestone-3-validation-harness.md
-    milestone-4-vla-harness.md
-  planning/
-    progress.md
-    roadmap.md
-    demo-and-evidence.md
-    design-decisions.md
-    team-handoffs.md
-```
+## Look up a format
 
-## Shared contracts and source context
+The [service and JSON contract](data/parallel-contract.md) describes the exact
+interfaces used by the four components. The
+[shared fixture](data/parallel-v1.fixture.json) is a small synthetic example.
+The filename `parallel-contract.md` reflects the original development layout;
+it is still the current interface reference.
 
-- [Data contract](data/data-contract.md)
-- [Natural-language task output contract](data/task-interface-contract.md)
-- [LeRobot recording, video, and annotation contract](data/lerobot-interface-contract.md)
-- [Simulation inputs and simulation-clock contract](data/simulation-interface-contract.md)
-- [Architecture and scope](architecture.md)
-- [Repository inspection and ReBot integration](data/repository-integration.md)
-- [Selected public dataset and verified metadata](data/dataset-profile.md)
+More detailed references:
 
-## Components
+- [Data and annotation concepts](data/data-contract.md)
+- [Task plans and grounding](data/task-interface-contract.md)
+- [LeRobot and collector inputs](data/lerobot-interface-contract.md)
+- [Simulation exports](data/simulation-interface-contract.md)
+- [Public dataset profile](data/dataset-profile.md)
+- [Team repository integration](data/repository-integration.md)
 
-Exactly four authoritative implementation milestones:
+These distinguish implemented interfaces from proposed future formats. They
+are project conventions, not official dataset standards or training approval.
 
-- [Milestone 1 — Data pipeline](milestones/milestone-1-data-pipeline.md): adapters, workspace, export, collector handoff.
-- [Milestone 2 — Episode review](milestones/milestone-2-episode-review.md): local API/UI, manual labels/audio/error review.
-- [Milestone 3 — Validation harness](milestones/milestone-3-validation-harness.md): pure checks, fault tests, legacy bridge.
-- [Milestone 4 — VLA harness](milestones/milestone-4-vla-harness.md): task templates, approved bindings, mock actions.
+## Design and planning notes
 
-The following are detailed feature designs, not additional standalone applications:
+[Feature design notes](components/readme.md) explain the rationale behind the
+reviewer, audio labels, error review, and export decisions.
+[Design decisions](planning/design-decisions.md),
+[team handoffs](planning/team-handoffs.md), and the
+[roadmap](planning/roadmap.md) cover unresolved interfaces and future work.
 
-- [Episode reviewer](components/episode-reviewer.md)
-- [Recording validation harness](components/validation-harness.md)
-- [Audio recording and action labels](components/audio-labeling.md)
-- [Error analysis and collection feedback](components/error-analysis.md)
-- [Training export and policy-team handoff](components/training-export.md)
-- [VLA harness and future language-to-motion stages](components/vla-harness.md)
+Component `handoff.md` files retain earlier test reports. They describe the
+checkout and environment at the time of those runs, so some pending items were
+resolved by later integration. Use the current readmes and progress page first.
 
-See the [ownership index](components/readme.md). Component-local readme.md files are navigation-only pointers, not separate implementation assignments. First-release exact interfaces live in the parallel boundary; conceptual contracts explain semantics.
+## Keeping these docs useful
 
-## Planning
+Markdown filenames are lowercase. Each component's `readme.md` is its starting
+page; detailed formats stay in `docs/data/` rather than being copied into every
+guide.
 
-- [Execution gates, blockers, and progress log](planning/progress.md)
-- [Implementation stories and Spring 2027 roadmap](planning/roadmap.md)
-- [Demo and presentation evidence](planning/demo-and-evidence.md)
-- [Design choices to review with Jack](planning/design-decisions.md)
-- [Team scope and handoffs](planning/team-handoffs.md)
-
-## Status vocabulary
-
-- **Specified:** a written design exists; implementation is not claimed.
-- **Implemented, unvalidated:** code exists but the acceptance test has not passed.
-- **Validated:** a named test/run, input revision, configuration, and saved result support the claim.
-- **Blocked:** record the exact unmet dependency and next action.
-- **Deferred:** intentionally outside the current delivery.
-
-For provenance, distinguish **locally inspected source**, **user-supplied description**, and **runtime observation**. Source comments and tests that exist are not the same as tests that were run.
-
-## Maintenance
-
-Update the progress tracker after each work session. Put measurements in a run-specific evidence folder, then link them from the tracker. Update component specifications when an interface changes. Do not quietly replace a failed run with a successful one or replace a proposed decision with an allegedly agreed team standard.
+When behavior changes, update the relevant guide and tests together. Record
+which command, input revision, and environment supported a test claim. Keep
+unrun browser/device checks and unknown permissions explicit.

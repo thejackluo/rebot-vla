@@ -82,7 +82,10 @@ For an unusual Python installation, set `REBOT_PYTHON` to its full executable pa
 
 Open http://127.0.0.1:8765 if automatic opening fails. Select an episode and camera, play the segment, inspect traces, and run validation. Save a text instruction/label as a draft, then approve the unchanged content in a separate save. Optional voice notes need explicit browser microphone permission. Export previews explain inclusion/exclusion; mock plans remain non-executable.
 
-This integrates the M2 development workbench with real M1/M3/M4 services. It does **not** claim the entire milestone acceptance checklist: controlled-fault/export-reopen UI additions and full target-device microphone/playback checks remain separate work. The scripts do not silently substitute synthetic footage, fake services, or model output.
+This starts the workbench with the real pipeline, validator, controlled-fault
+runner, and mock harness. Fault testing and export reopening are included in
+the UI. Full target-device microphone/playback checks remain separate; the
+scripts do not substitute synthetic footage, fake services, or model output.
 
 ## Troubleshooting and tests
 

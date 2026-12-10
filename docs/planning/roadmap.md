@@ -1,16 +1,21 @@
-# Implementation roadmap and stories
+# Roadmap and original code-review backlog
 
-## Current implementation authority: exactly four parallel milestones
+## How to read this roadmap
 
-The implementation assignments have been consolidated into [four milestone files](../milestones/readme.md). Use those files plus the [frozen boundary](../data/parallel-contract.md)/[fixture](../data/parallel-v1.fixture.json) for four independent workers. The four branches were implemented and integrated into `main`; [progress](progress.md) records the actual evidence.
+The [four milestones](../milestones/readme.md) summarize the implemented tooling.
+Start with [progress](progress.md) for current results and open checks, and the
+[service contract](../data/parallel-contract.md) for exact interfaces.
 
-The R00–R17 catalog below retains code-review rationale, test cases, and future scope. It is **not eighteen separate assignments** or a requirement to implement serially before starting another worker. Runtime integration prerequisites still matter, but test doubles/fixtures remove development blocking. The four milestone specs supersede broader/deferred story scope.
+The R00–R17 catalog retains the original review rationale, test cases, and future
+scope. Several first-release items are implemented now; read their descriptions
+as the reasons for that work, not a current list of missing features.
 
 Implementation priorities below are based on code inspection and limited runtime probes at repository commit `8dc53ee6bdaa2e6b0270b46ce5725a35a55a3deb`. These are proposed work items, not completed features or team commitments. Existing January–April goals remain strategic context at the end.
 
-## Recommendation: where to start
+## Original implementation approach
 
-The original serial story recommendation was R00 → R01 → R02. For the current four-worker plan, freeze the shared boundary first, then start all four against it and integrate the vertical slice:
+The initial recommendation was R00 → R01 → R02, followed by work across the
+four components against a shared interface. The useful vertical slice was:
 
 Pinned episode → normalized records → honest basic validation → video review → manual label → save/reopen → annotation-only export.
 
@@ -18,11 +23,13 @@ Do not start by implementing four independent applications, wiring a model to th
 
 The first useful backend milestone is a real episode bundle plus a manual annotation that survives save/export/reopen, even before the browser is complete. Audio attaches to that same record later; it is not a separate pipeline.
 
-### Current implementation reality
+### Baseline before implementation
 
 - `03_validation_harness/` has executable prototype tools and synthetic sample files.
-- `01_data_pipeline/`, `02_episode_review/`, and `04_vla_harness/` currently contain specs, not application implementations.
-- The current dependency files provide the checker environment, not a selected UI/server or a tested model environment.
+- At that point `01_data_pipeline/`, `02_episode_review/`, and `04_vla_harness/`
+  contained specifications rather than applications. All three now contain code.
+- The initial dependency files covered the checker only; the current setup also
+  includes the local review stack, but not a real model environment.
 - Existing synthetic signals/random videos are not a complete native-dataset compatibility fixture.
 - Janhavi's collector remains an upstream producer. Whether it is the inspected `data-collect` implementation or a distinct collector needs confirmation.
 
@@ -279,7 +286,7 @@ Dependencies refer to story IDs. Proposed file names identify ownership, not fil
 
 ### R17 — Prove the integrated workflow and freeze the demo
 
-- **Owner area / priority:** integrator across four areas; mandatory for a claimed release.
+- **Area / priority:** cross-component integration; mandatory for a claimed release.
 - **Depends on:** R09; R10/R11 for the full accepted audio/error demo. R12/R14 are optional extensions.
 - **Story:** a fresh session can reproduce the workflow without a live robot, network dependency during presentation, or hidden manual repair.
 - **Tests:** register pinned source → open exact episode → run basic checks → annotate/review → save/restart → optional record/listen → export/reopen → inspect source/label revisions and exclusions. Include a generated bad-input case, denied microphone, missing media, interrupted save, and stale revision in the regression suite.
@@ -296,15 +303,19 @@ Dependencies refer to story IDs. Proposed file names identify ownership, not fil
 
 Offline unit/integration fixtures should be independently generated, tiny, deterministic, and shareable. They must model two episodes in one media/data shard, mixed units, partial sources, and nonzero media offsets—not only the existing fake format. Do not commit the third-party videos or lab captures just to make tests self-contained.
 
-## Dependency order and parallel implementation
+## Dependencies between features
 
-Current dispatch: freeze the parallel boundary/fixture, then all four milestone workers start from one commit. One owns pipeline/store/adapters, one UI/composition, one pure checker/legacy bridge, one pure task/mock harness. Each tests independently and never edits siblings/shared files.
+Pipeline/store/adapters, browser composition, recording validation, and mock
+planning have independent test suites and shared dictionary interfaces.
+Integration tests connect the actual services after component changes.
 
 Gate B path: R02/R03/R05 → R07 → R08, with R04 underneath; R06 + R08 + R04 → R09.
 
 Full accepted demo adds R10 and R11, then R17. Request Janhavi's collector sample during R01, but do not block public-data work waiting for it.
 
-Assign one integrator to shared contracts/root dependencies/end-to-end acceptance. The first-release exact dictionary shapes are frozen before workers start; no worker waits for another's classes. Do not merge incompatible “working” branches and hope to reconcile IDs later.
+Review shared contracts, dependencies, and end-to-end acceptance together.
+An interface change needs updates to fixtures, callers, and affected tests;
+individually passing suites cannot establish cross-component compatibility.
 
 ### Cut order when time is constrained
 

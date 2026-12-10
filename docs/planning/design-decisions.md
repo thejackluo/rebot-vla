@@ -1,6 +1,9 @@
-# Design decisions to make with Jack
+# Design decisions
 
-Status: decision record. Jack accepted the simple manual-text/audio, phase-list, camera-switching, and human task-error review defaults in the current conversation. Open questions below remain separate from accepted choices; target frameworks/model adapters are not selected.
+This records the choices behind the current workbench and the questions that
+remain. Manual text, optional audio, phase lists, camera switching, and human
+task-error review are the accepted first-version defaults. The local Python web
+stack is implemented; a real model and controller adapter have not been selected.
 
 ## 1. How should labels be entered?
 
@@ -24,7 +27,9 @@ Recommended: automated recording flags plus manual evidence-based task events. S
 
 A confirmed visual failure can still have an unknown cause. Do not promise automatic failure recognition or infer a motor fault from a trace.
 
-Accepted: automate recording flags and manually review task-error events. Exact initial task-event categories still need selection; avoid asserting that a selected public episode contains a failure.
+Accepted: automate recording flags and manually review task-error events.
+The workbench offers missed grasp, drop, incorrect placement, and other codes;
+those choices do not establish that a selected public episode contains a failure.
 
 ## 4. Which camera experience?
 
@@ -46,11 +51,15 @@ Recommended: a structured task-plan fixture and a missing-grounding rejection de
 
 This makes the intended architecture concrete without pretending that text already produces executable ReBot joints. See the [task contract](../data/task-interface-contract.md).
 
-Decision pending: does Jack want the first visible task-plan panel in the presentation, or should the integrated episode/audio/error workflow take priority?
+Implemented: a mock-plan panel is included in the review workbench. It uses the
+approved instruction revision and displays grounding blockers without execution.
 
 ## Accepted consolidation
 
-Jack requested component folders with local specs and consolidation where useful. Four implementation areas now own the work: pipeline (ingestion/storage/export), review workbench (video/text/audio/error decisions), existing checker (checks/validation harness), and VLA harness (offline interfaces/task decomposition). Detailed feature docs are references, not additional apps.
+The code is consolidated into four areas: pipeline (ingestion/storage/export),
+review workbench (video/text/audio/error decisions), recording validation
+(checks/fixtures), and mock task harness (offline interfaces/plans). Each has a
+component readme. Detailed feature docs are references, not additional apps.
 
 Jack also confirmed an existing collector from Janhavi. Integrate its exports through a source adapter rather than implement a second recorder. Exact repository identity and output sample remain to be confirmed.
 

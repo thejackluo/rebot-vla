@@ -1,98 +1,111 @@
-# Architecture and scope
+# How the application fits together
 
-Status: specified. The existing checker and supplied arm snapshot are source-inspected, not runtime-validated.
+ReBot VLA is a local recording-review tool. It reads a dataset, displays footage
+and robot traces, checks recording integrity, and stores human annotations
+outside the source directory. A mock planner exercises the task interface
+without running a policy or moving a robot.
 
-## Objective
+## The four components
 
-Build a laptop workflow that helps a human inspect demonstrations, evaluate recording integrity, attach spoken language labels to video, and prepare reproducible offline policy experiments.
+**[Data pipeline](../01_data_pipeline/readme.md)** reads supported sources and
+provides normalized episode bundles. It owns the workspace, audio assets,
+record revisions, and export manifests.
 
-The first input is public data, not a presumed ReBot recording. The eventual research question is whether reviewed demonstrations improve manipulation-policy performance; the first delivery tests tooling and interfaces, not that hypothesis.
+**[Episode review](../02_episode_review/readme.md)** serves the browser interface
+and translates user actions into service calls. The production launcher connects
+the other three components. The app factory accepts dependencies explicitly so
+its API can also be tested in isolation.
 
-## One connected workflow
+**[Recording validation](../03_validation_harness/readme.md)** receives a bundle
+and returns findings, check coverage, and errors. Its reusable core has no
+filesystem or UI dependency. The legacy checker is a separate CLI path for
+loading data and producing reports.
 
-1. **Dataset adapter:** reads an explicitly supported dataset revision without altering it.
-2. **Episode bundle:** provides source references, camera segments, ordered channels, timestamps, instruction, and available outcome.
-3. **Validation harness/checker:** produces structured findings and per-check availability.
-4. **Reviewer:** displays footage and traces with those findings and stores human decisions.
-5. **Audio/action labels:** records short narration clips or text-only labels, anchors them to selected video intervals, and stores reviewed instructions, action phases, and outcomes.
-6. **Error analysis:** links recording findings and separately reviewed task failures/recoveries to evidence, preserving uncertainty and reviewer decisions.
-7. **Evidence/training handoff:** exports provenance, reports, annotations, exclusions, and compatible data references for a declared purpose.
-8. **Offline policy harness:** later consumes declared compatible observations and instructions; validates and logs outputs without controlling a robot.
+**[Mock task harness](../04_vla_harness/readme.md)** receives a request and optional
+episode/annotation context. It checks the instruction binding, creates a
+template plan, and returns blockers. It has no model or execution connection.
 
-The viewer and checker share records rather than parsing each other's prose. Audio labels reference episode IDs and video time, not joint-array offsets. A policy adapter must explicitly declare its action semantics; matching vector lengths is insufficient.
+## Data flow
 
-The first selected source is [SO-101 real manual](data/dataset-profile.md), pinned by revision. Its metadata declares two video cameras, mixed arm/gripper units, and no audio; labeling is explicitly post-hoc.
+```text
+source registration + read-only dataset
+                  |
+               adapter
+                  |
+            episode bundle
+                  |
+         local API <-> browser
+             |           |
+       validator      human review
+             |           |
+             +---- workspace records
+                         |
+               approved instruction -> mock plan
+                         |
+               export manifest -> archived revisions
+```
 
-Simulation feeds the same pipeline through native simulated LeRobot data or the [direct simulation-export contract](data/simulation-interface-contract.md). Preserve engine/model/seed, per-stream simulation clocks/rates, and outcome evidence. The first release needs adapter tests, not a new simulator or a claim of a physics rollout.
+Services exchange plain dictionaries using
+[`rebot.parallel/1`](data/parallel-contract.md). The protocol fixture is
+synthetic test data, not a substitute for the public footage.
 
-The future team source is the existing collector, including Janhavi's producer per Jack's update and the locally inspected `data-collect` CSV interface. Confirm whether they are the same implementation before fixing its adapter. Collection stays upstream; this project consumes exports rather than duplicates the recorder.
+## Startup and dependencies
 
-## Natural language to joint targets: future harness stage
+`scripts/manage.py` handles setup, dataset preparation, and server startup.
+`02_episode_review/run.py` loads source registrations, resolves the component
+package roots, constructs `PipelineService`, and passes the validator, fault
+runner, and mock harness to `create_app`.
 
-Jack's language-to-motion goal belongs inside the [VLA harness](components/vla-harness.md), not in the audio recorder. The proposed hierarchical path is:
+Python packages live inside numbered folders, for example
+`01_data_pipeline/data_pipeline/`. The numbered directory is not an import name.
+Each component's test runner adds its own package root; the production launcher
+adds sibling roots when composing the application.
 
-Prompt → structured task/subgoals → scene-grounded object/target references → skill or policy selection → verified controller/kinematic mapping → joint targets plus separate gripper command.
+The server uses the existing Python web stack and serves plain HTML, CSS, and
+JavaScript. There is no separate frontend build, database server, account
+service, model download, or required robot software stack.
 
-Grounding requires scene observations, calibration, frames, and robot/controller conventions. Text does not uniquely specify joint positions. Missing/ambiguous targets block planning; a language model's suggested coordinates are not measurements. Some future policies may predict low-level actions directly instead of using this hierarchy; record which execution path is under test.
+## Storage and identity
 
-The first delivery may define/test a task-plan record with fixtures but does not command a robot. Coordinate decomposition and execution interfaces with Nishant and policy inputs with Janhavi. See [team handoffs](planning/team-handoffs.md).
+Source registrations contain local paths and immutable revision information.
+The browser works with opaque episode/media IDs, not user-supplied disk paths.
+Adapters resolve source references within their configured roots.
 
-## First delivery
+Review records are stored in workspace JSONL histories. Saves include the
+revision the client last read; stale writes fail instead of overwriting changes.
+Audio is stored before a record links to it. Reports and mock runs are immutable.
+The workspace supports one writer process.
 
-- One public dataset adapter and a small fixed sample.
-- One episode displayed with available state/action traces.
-- Structured findings with pass/warn/fail and explicit skipped/error states.
-- Deterministic fault tests with controls.
-- Microphone start/stop, a selected video interval, editable label text, and annotation export.
-- Manual task/action segments and reviewed error evidence, with annotation-only export when action targets are unavailable.
-- Mock-tested policy contract and run logs if the integrated review path is working.
+An export captures exact record revisions and source/media references.
+Reopening it retrieves those archived records even if active labels have since
+changed. It does not copy footage or create compatible training targets.
 
-## Not required for the first delivery
+## Time, units, and missing information
 
-- Model training, a verified VLA checkpoint, or real-model inference.
-- ReBot motion, live teleoperation, CAN access, or ROS bring-up.
-- Physics-based grasping, simulation-data generation, or 50–100 new episodes.
-- Automatic action recognition from silent video.
-- Automatic training approval or deletion of recordings.
-- Cloud accounts, multi-user collaboration, or a complex speech service.
+Camera playback maps episode time to the declared video segment offset.
+Metadata-only mappings remain labeled as such; playable footage is not proof
+of sensor synchronization.
 
-## Team interfaces
+Every numeric stream retains channel names, units, ordering, clock identity,
+and its own declared nominal rate. The SO-101 example has five degree-valued
+arm channels and a normalized gripper channel. One angular threshold cannot
+meaningfully apply to all six.
 
-- **Achyut's research:** source-backed comparison of collection methods. Link the study; do not relabel it as Jack's contribution.
-- **Jack's proposed tools:** reviewer, annotation flow, validation experiments, and reproducible evidence.
-- **Recording owners:** supply raw commands, observations, clocks, and task labels; proposed integration remains pending.
-- **Arm/calibration owners:** own command conventions, robot models, operating constraints, and hardware approval.
-- **Policy owners:** confirm checkpoint requirements and evaluation assumptions before any model result is claimed.
+Invalid numeric observations become nulls with diagnostic quality events.
+Missing streams, unknown outcomes, and unavailable calibration stay explicit.
+Collector and simulation adapters do not invent absent cameras or pad joint
+vectors to fit another robot.
 
-## Proposed implementation boundaries
+## Boundaries that matter
 
-Four component folders now carry local specifications:
+- Original recordings are read-only. Fault experiments use independent copies.
+- Recording integrity, task outcome, annotation approval, and training
+  eligibility are separate results.
+- Physical, simulated, and synthetic-fixture inputs remain distinguishable.
+- Microphone capture requires an explicit user action.
+- Human labels and mock actions do not invent expert robot supervision.
+- Every mock plan remains non-executable.
 
-- [`01_data_pipeline/`](../01_data_pipeline/readme.md): source adapters, shared record/workspace storage, and export.
-- [`02_episode_review/`](../02_episode_review/readme.md): one workbench for video/traces, manual text/audio labels, and task-error review.
-- [`03_validation_harness/`](../03_validation_harness/readme.md): existing prototype plus proposed isolated validation harness.
-- [`04_vla_harness/`](../04_vla_harness/readme.md): offline/mock interfaces and future grounded task decomposition.
-
-Audio/error review are consolidated into the workbench; export is consolidated into the pipeline. No separate recorder, audio app, error-review app, or training stack is needed. The new folders contain specs, not executable modules; keep the supplied arm/collector code unchanged.
-
-Proposed deployment: a local browser interface for review/recording and a small local service for source indexing, validation jobs, and sidecar persistence. This is a design recommendation, not an installed stack or selected framework.
-
-Keep dataset adapters, validation, annotation storage, and exports usable independently of UI state. The browser renders records and captures user actions; it must not modify raw files or directly control the robot. A single shared record layer prevents separate components from inventing incompatible IDs/time conventions.
-
-The parallel release assignments now specify one local FastAPI/Uvicorn + vanilla-browser stack rather than leaving each worker to choose a framework. Verify/pin tested versions during implementation; changing this decision requires integrator review. Do not require the robot's software stack to open a recorded episode. See [open design decisions](planning/design-decisions.md).
-
-Implementation authority is now [four parallel milestone files](milestones/readme.md) and the [frozen boundary](data/parallel-contract.md). Workers start independently against fixture dictionaries/doubles. Milestone 2 then owns final actual-service/public-data visual composition and its test runner after merge; it is not complete at the independent-test stage. This is not a fifth milestone. The old story roadmap remains supporting rationale.
-
-The first-release application stack is fixed for these assignments: Python services and a FastAPI/Uvicorn local composition layer with vanilla browser UI. This is a specification choice, not a claim that dependencies or an application have been installed. Numbered ownership roots contain normal importable package names.
-
-## Shared invariants
-
-- Raw data is read-only; corruption tests use separate fixtures or copies.
-- Unknown units and unavailable clocks stay unknown.
-- Recording integrity, task outcome, label approval, and training eligibility are separate.
-- Every measurement has units, a population/denominator, and input/config provenance.
-- Synthetic, simulated, and physical sources remain distinguishable.
-- Microphone capture is explicit, visible, local by default, and never starts on page load.
-- No policy output reaches a robot in the initial implementation.
-- Recording defects, failed tasks, and model/interface failures have different meanings and remain separate.
-- Human video/audio annotations do not invent missing robot action supervision.
+Real-model inference, precise cross-sensor alignment, calibrated physical
+checks, and hardware control need separate work and evidence.
+See the [code walkthrough](code-walkthrough.md) for concrete function paths.
