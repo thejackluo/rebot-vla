@@ -1,8 +1,10 @@
 # Annotation export and training handoff
 
-Status: specified. No model-specific converter, training run, or fine-tuned checkpoint exists.
+Design notes for annotation manifests and later training handoff. Annotation and
+failure-analysis exports are implemented; model-specific conversion, training,
+and fine-tuned checkpoints are not.
 
-Implementation owner: [`01_data_pipeline/readme.md`](../../01_data_pipeline/readme.md), together with source ingestion and workspace storage.
+Implementation: [data pipeline](../../01_data_pipeline/readme.md), together with source ingestion and workspace storage.
 
 ## Goal
 

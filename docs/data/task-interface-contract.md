@@ -1,6 +1,9 @@
 # Natural-language task interface contract
 
-Status: proposed `rebot.task-plan/0.1`; normative design language below describes required behavior for a future implementation. No parser, task executor, or machine-enforced schema is implemented yet.
+`rebot.task-plan/0.1` describes symbolic task plans and the proposed later
+grounding/control stages. The mock harness implements deterministic templates
+and plan validation. Learned parsing, grounding, and task execution remain
+future work; not every later-stage record below is implemented.
 
 ## Boundary and ownership
 

@@ -1,8 +1,9 @@
 # Episode reviewer
 
-Status: specified; no reviewer implementation or launcher exists yet.
+Design notes for the implemented review workbench, including some future ideas.
+See the component guide for current behavior and device-check limitations.
 
-Implementation owner: [`02_episode_review/readme.md`](../../02_episode_review/readme.md), consolidating this feature with manual text/audio labels and task-error review.
+Implementation: [episode review](../../02_episode_review/readme.md), shared with manual text/audio labels and task-error review.
 
 ## Purpose
 

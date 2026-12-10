@@ -1,6 +1,9 @@
 # First integration dataset: SO-101 real manual
 
-Status: selected by Jack as the first integration source. Dataset card and `meta/info.json` retrieved; no full download, Parquet inspection, decoded playback, or checker run performed in this documentation pass.
+This is the pinned public source used by the integrated demo. The declarations
+below originated in card/metadata inspection. Later adapter, integration, and
+selected playback results are linked from [progress](../planning/progress.md);
+they do not establish redistribution permission or complete device acceptance.
 
 ## Pinned source
 

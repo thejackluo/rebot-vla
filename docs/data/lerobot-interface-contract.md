@@ -1,6 +1,9 @@
 # LeRobot recording and annotation interface contract
 
-Status: proposed project profile `rebot.lerobot-handoff/0.1`, targeting the native **LeRobotDataset v3.0 Parquet/MP4 layout** for new robot-data exports. No converter or compatibility test is implemented in this documentation pass. Video-only annotation remains a valid separate input.
+Project profile `rebot.lerobot-handoff/0.1` distinguishes native **LeRobotDataset
+v3.0 Parquet/MP4 inputs** from proposed future robot-data exports. The current
+pipeline reads the pinned public source; native training conversion remains
+deferred. Video-only annotation is a separate supported input.
 
 ## Native format versus our contract
 

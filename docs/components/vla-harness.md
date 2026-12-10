@@ -1,8 +1,9 @@
 # Offline VLA harness foundation
 
-Status: specified. No tested checkpoint, working model environment, or model results are available.
+Design notes for the implemented mock harness and possible future policy work.
+There is no tested checkpoint, real-model environment, or model result.
 
-Implementation owner: [`04_vla_harness/readme.md`](../../04_vla_harness/readme.md), including future prompt decomposition rather than a separate language-control application.
+Implementation: [mock task harness](../../04_vla_harness/readme.md), including future decomposition work rather than a separate language-control application.
 
 ## Objective
 

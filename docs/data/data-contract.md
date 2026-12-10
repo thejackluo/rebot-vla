@@ -2,7 +2,7 @@
 
 Status: proposed application contract, version `0.2`. Not an implemented schema, an official dataset specification, or an agreed lab recorder format. This revision extends `0.1` with action segments, error events, purpose-specific exports, and future task-plan records; consumers must explicitly declare supported revisions.
 
-For the four parallel first-release assignments, use the exact [rebot.parallel/1 boundary](parallel-contract.md) and [fixture](parallel-v1.fixture.json). This document supplies conceptual semantics; it is not a second set of implementation field names or a requirement to implement all future records immediately.
+For implemented first-release fields, use the exact [rebot.parallel/1 boundary](parallel-contract.md) and [fixture](parallel-v1.fixture.json). This document supplies conceptual semantics; it is not a second set of field names or a requirement to implement all future records.
 
 ## Boundary
 
@@ -16,7 +16,9 @@ Detailed boundary contracts:
 - [LeRobot handoff](lerobot-interface-contract.md): native v3 storage versus project annotations, raw recorder inputs, and task/video/sample bindings.
 - [Simulation handoff](simulation-interface-contract.md): native simulated data or direct exports, engine/model/seed provenance, per-stream clocks/rates, and outcome evidence.
 
-Those profiles share the IDs and semantics defined here. They are written specifications, not implemented validators.
+Those profiles share the IDs and semantics defined here. Their current subsets
+and proposed future records are distinguished by the component guides and the
+implemented service contract.
 
 ## Dataset provenance
 

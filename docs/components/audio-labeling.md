@@ -1,8 +1,10 @@
 # Audio recording and action labels
 
-Status: specified. Keep audio capture simple while supporting reviewed action segments and future training handoff. No audio, transcription, labeling, or training implementation is claimed.
+Design notes for manual text and optional voice labels. Capture and storage code
+are implemented; real microphone recording/listening still needs target-device
+verification. Automatic transcription and training are not implemented.
 
-Implementation owner: [`02_episode_review/readme.md`](../../02_episode_review/readme.md). Jack approved manual text plus optional recording for the first version; automatic transcription is deferred.
+Implementation: [episode review](../../02_episode_review/readme.md). Manual text remains usable without recording.
 
 ## First version
 

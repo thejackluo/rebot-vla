@@ -1,8 +1,9 @@
 # Error extraction and collection feedback
 
-Status: specified; no automated task-failure recognizer or model evaluation has been implemented.
+Design notes for finding review and human-entered task errors. Those records
+are implemented; automatic task-failure recognition and model evaluation are not.
 
-Implementation ownership: human review in [`02_episode_review/`](../../02_episode_review/readme.md), findings in [`03_validation_harness/`](../../03_validation_harness/readme.md), persistence/export in [`01_data_pipeline/`](../../01_data_pipeline/readme.md). This is not a separate application.
+Implementation: human review in [episode review](../../02_episode_review/readme.md), findings in [validation](../../03_validation_harness/readme.md), and persistence/export in the [pipeline](../../01_data_pipeline/readme.md). This is not a separate application.
 
 ## Purpose
 

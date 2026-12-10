@@ -1,21 +1,28 @@
-# Component design reference index
+# Feature design notes
 
-The repository has four implementation areas. Their local readme.md files now only point to [the four authoritative milestones](../milestones/readme.md):
+These notes explain individual features, including ideas beyond the current
+release. They are not separate applications or an additional implementation
+backlog.
 
-- [`01_data_pipeline/readme.md`](../../01_data_pipeline/readme.md): ingestion, shared records/workspace storage, and export; includes the future `data-collect` handoff.
-- [`02_episode_review/readme.md`](../../02_episode_review/readme.md): one review workbench combining video/traces, manual text, audio recording, and human error review.
-- [`03_validation_harness/readme.md`](../../03_validation_harness/readme.md): existing checks plus isolated validation fixtures/reports.
-- [`04_vla_harness/readme.md`](../../04_vla_harness/readme.md): offline/mock policy interfaces and future language-to-task/controller stages.
+For current commands and code maps, start with the component guides:
 
-The folders currently contain specifications; only the pre-existing checker contains executable tools. They are not four working applications.
+- [Data pipeline](../../01_data_pipeline/readme.md): ingestion, storage, and exports.
+- [Episode review](../../02_episode_review/readme.md): video, traces, text/audio
+  labels, and human error review.
+- [Recording validation](../../03_validation_harness/readme.md): integrity checks,
+  fixture experiments, and reports.
+- [Mock task harness](../../04_vla_harness/readme.md): instruction binding and plans.
 
-## Avoid duplicate designs
+## By feature
 
-Milestone files define implementation scope/files/tests; the [frozen boundary](../data/parallel-contract.md) fixes public shapes/signatures. The documents in this folder retain optional detailed feature rationale, not six extra applications:
+- [Episode reviewer](episode-reviewer.md)
+- [Audio and action labels](audio-labeling.md)
+- [Error analysis](error-analysis.md)
+- [Recording validation](validation-harness.md)
+- [Training export](training-export.md)
+- [VLA harness](vla-harness.md)
 
-- [Reviewer](episode-reviewer.md), [audio/action labels](audio-labeling.md), and [error analysis](error-analysis.md) feed the single review workbench.
-- [Validation design](validation-harness.md) belongs to `03_validation_harness/`.
-- [Training export](training-export.md) belongs to `01_data_pipeline/`.
-- [VLA design](vla-harness.md) belongs to `04_vla_harness/`.
-
-Shared fields/time/ID semantics remain in the [shared contracts](../data/data-contract.md), not repeated in component-specific schemas. Planning remains under [`docs/planning/`](../planning/).
+The reviewer, audio, and error features share one browser workbench. Exports
+belong to the pipeline, not a separate training application. The
+[service contract](../data/parallel-contract.md) defines implemented field names;
+the [milestones](../milestones/readme.md) summarize delivery goals.

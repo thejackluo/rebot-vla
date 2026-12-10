@@ -1,8 +1,9 @@
 # Recording validation harness
 
-Status: specified. Existing checker/fixture code has been inspected, not independently executed.
+Design notes for the implemented integrity checker and defect fixtures.
+The later sections also describe physical checks that remain deferred.
 
-Implementation owner: [`03_validation_harness/readme.md`](../../03_validation_harness/readme.md). Keep the existing prototype and new isolated-test harness in one component.
+Implementation: [recording validation](../../03_validation_harness/readme.md), which keeps the legacy checker and reusable core in one component.
 
 ## Purpose
 
@@ -27,7 +28,7 @@ Separate fixture tests from public-data integration runs in reports. Compare aga
 
 - [`check_episodes.py`](../../03_validation_harness/check_episodes.py): loader, heuristics, CSV/Markdown reports, and optional plots.
 - [`make_fake_dataset.py`](../../03_validation_harness/make_fake_dataset.py): generated joint signals with seeded perturbations.
-- [`readme.md`](../../03_validation_harness/readme.md): original usage and claims, pending verification.
+- [Component guide](../../03_validation_harness/readme.md): current commands, code map, and limitations.
 
 Do not assume the generator's intended clean controls pass. Its videos, when generated, contain random imagery. Its fake robot bounds are fixture settings, not approved ReBot limits.
 
@@ -60,9 +61,11 @@ Do not collapse unrelated defects into a single impressive detection percentage.
 
 Public-data flags are candidates for human review, not ground-truth corruption labels. Do not compute detection accuracy from unlabeled public episodes.
 
-## Required fixes/decisions before trust
+## Findings from the original code review
 
-Source inspection found:
+The original source inspection found the issues below. Later regression tests
+and the reusable validation core address these cases; this list preserves the
+reason for that work, not a claim that every original defect remains open:
 
 - The loader sorts by episode/frame index; preserve original order and identify duplicates before normalization.
 - Nominal-rate derivatives can misinterpret gaps. Segment at invalid intervals and use actual timing; mark insufficient samples explicitly.

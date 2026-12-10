@@ -1,33 +1,47 @@
-# Frozen boundary for the four parallel milestones
+# Shared service and JSON interfaces
 
-Status: implementation specification `rebot.parallel/1`, not implemented code. Freeze this document and the [shared fixture](parallel-v1.fixture.json) in the same baseline commit before launching workers.
+This is the `rebot.parallel/1` interface used by the four implemented components.
+The [shared fixture](parallel-v1.fixture.json) gives small synthetic examples.
+The filename reflects its original role in parallel development.
 
-This is the concrete first-release projection of [the shared contract](data-contract.md), not an official LeRobot format. Conceptual semantics still apply; use the exact names/signatures here when broader design notes differ. Changes require integrator approval and updated fixtures for all workers.
+This is the concrete first-release subset of [the shared contract](data-contract.md),
+not an official LeRobot format. Use these exact names/signatures when broader
+design notes differ. Changes need corresponding fixture, caller, and test updates.
 
-## Ownership and dependency rule
+## Component responsibilities and imports
 
 - Milestone 1 owns `01_data_pipeline/**`: source adapters, storage, export.
 - Milestone 2 owns `02_episode_review/**`: local HTTP application, static browser UI, audio capture.
 - Milestone 3 owns `03_validation_harness/**`: validation engine, legacy bridge, fixture harness.
 - Milestone 4 owns `04_vla_harness/**`: task-plan/mock-policy interface.
-- The integrator alone edits root dependency/configuration files, shared docs/fixtures, and CI. Milestone 2 owns real-service integration tests inside `02_episode_review/integration_tests/` after merge; it may import but not edit siblings there.
+- Shared dependencies, docs/fixtures, and integration behavior need review across
+  affected components. Real-service tests live in `02_episode_review/integration_tests/`.
 
-Workers exchange **plain JSON-compatible Python dictionaries**, not custom classes imported from another worker. Each can start with the shared fixture and test doubles. Only the application composition root connects real implementations after merge.
+Services exchange **plain JSON-compatible Python dictionaries**, not custom
+classes imported from another component. Independent tests use the shared
+fixture and local doubles. The application composition root connects real services.
 
-Numbered folders are ownership boundaries, not Python package names. Put importable packages inside them: `01_data_pipeline/data_pipeline/`, `02_episode_review/episode_review/`, `03_validation_harness/data_checker/`, `04_vla_harness/vla_harness/`. Each worker creates `run_tests.py` in its numbered root; it adds only that root to sys.path and runs unittest discovery in its `tests/`.
+Numbered folders group components; they are not Python package names. The
+packages are `01_data_pipeline/data_pipeline/`, `02_episode_review/episode_review/`,
+`03_validation_harness/data_checker/`, and `04_vla_harness/vla_harness/`.
+Each `run_tests.py` adds its own root to sys.path and discovers its tests.
 
 For production composition only, `02_episode_review/run.py` resolves repository-relative sibling roots and adds those roots to sys.path before importing public services. No editable install/root packaging change is required. Never use a numbered directory as a Python identifier.
 
-Milestone 2 has independent development and final composed-demo stages. Only its independent suite prohibits sibling imports; its explicit integration runner must use actual implementations. A pending real-service/browser check means the visual demo is not done. This is part of Milestone 2, not a fifth milestone.
+Review has independent and real-service integration suites. Only the independent
+suite avoids sibling imports. Automated integration and target-browser/device
+acceptance are separate checks.
 
-Do not copy another worker's implementation into your folder. A missing sibling is an explicit unavailable feature, not permission to return fabricated success.
+A missing service is an explicit unavailable feature, not a fallback to
+fabricated success or copied implementations.
 
 ## Fixed first-release stack
 
 - Python 3.13 and existing numerical/Parquet dependencies for source data.
 - Built-in `unittest` for Python tests; no new test framework required.
 - Milestone 2: FastAPI local service, Uvicorn launcher, vanilla HTML/CSS/JavaScript; no React, npm build, database server, or separate frontend service.
-- Milestone 2 owns `02_episode_review/requirements.txt` with tested FastAPI/Uvicorn/httpx/python-multipart versions. The integrator later reconciles root dependencies; other workers do not edit them.
+- `02_episode_review/requirements.txt` records the review stack; root dependencies
+  provide the combined application environment. Keep both consistent when updating.
 - No model downloads, cloud services, ROS dependency, transcription model, or robot connection.
 
 FastAPI testing/file-response/upload docs and MDN recording docs were checked during spec preparation:
@@ -37,7 +51,8 @@ FastAPI testing/file-response/upload docs and MDN recording docs were checked du
 - https://fastapi.tiangolo.com/tutorial/request-files/
 - https://developer.mozilla.org/en-US/docs/Web/API/MediaRecorder
 
-Workers must check current docs for APIs they introduce and record actual tested versions. A chosen stack is not proof that it is installed here.
+Check dependency documentation when introducing APIs and record the versions
+actually tested. A dependency declaration alone is not a successful setup run.
 
 ## JSON rules
 
@@ -108,7 +123,7 @@ Validation reports and harness runs are immutable evidence payloads; new runs us
 
 ## Milestone 1: public Python boundary
 
-Implement `data_pipeline.service.PipelineService(workspace_root, sources)`.
+Entry point: `data_pipeline.service.PipelineService(workspace_root, sources)`.
 
 `workspace_root` is a Path/string. `sources` is a list of registration dicts: `source_id`, `kind`, `root`, `revision`, `population`, `permissions`, `profile` (string/null). Paths are local startup configuration, never arbitrary browser inputs.
 
@@ -243,12 +258,16 @@ HTTP mapping: not_found 404; revision_conflict 409; payload_too_large 413; unsaf
 
 Serve UI and API same-origin on loopback, default `127.0.0.1:8765`. Reject unapproved Origin/Host on state-changing routes; do not enable wildcard CORS or arbitrary path browsing. Upload only audio within the size/type constraints.
 
-## Parallel test and integration policy
+## Testing and integration
 
-- All workers read the same immutable fixture and protocol; only tests may generate modified copies.
-- Each worker puts tests under its numbered root's `tests/`, imports no sibling to pass its independent suite, and runs `python <numbered-root>/run_tests.py`. The runner discovers `test_*.py`, propagates failures, and lists actual skips.
+- Components share the immutable fixture and protocol; tests generate modified copies.
+- Each independent suite lives under its numbered root's `tests/` and avoids
+  sibling imports. Run `python <numbered-root>/run_tests.py`; the runner discovers
+  `test_*.py`, propagates failures, and lists actual skips.
 - Record actual passes/failures/skips, not just a successful exit string.
 - Contract mocks are permitted in isolated tests, never in production by silent fallback.
-- After merge, Milestone 2 completes its actual-service integration runner and visual checklist; the integrator reviews/runs these and resolves shared/root changes. Four green isolated suites do not establish end-to-end success.
+- The review integration runner uses actual services. Passing isolated suites
+  does not establish end-to-end success.
 - A presentation-ready release requires the actual public-data visual acceptance in Milestone 2. Synthetic-only, missing-service, or unplayed-video results remain blocked, not complete.
-- Do not edit shared docs/fixtures, root requirements, or sibling files from a worker branch. Report needed changes in that worker's handoff.
+- Keep public-interface changes coordinated across docs/fixtures, callers, root
+  dependencies, and tests. Record evidence and remaining limitations.

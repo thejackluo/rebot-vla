@@ -1,6 +1,8 @@
 # Simulation input contract
 
-Status: proposed `rebot.simulation-export/1`, a Milestone 1 input adapter contract. No simulator, physics rollout, or simulated task result is implemented by this document.
+`rebot.simulation-export/1` is the direct input format accepted by the pipeline's
+simulation adapter. It is tested with synthetic adapter fixtures, not an actual
+simulator-produced export. No simulator or physics rollout is included.
 
 ## Two supported input paths
 
